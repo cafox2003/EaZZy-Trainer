@@ -1,7 +1,7 @@
 {
   "name": "ZZ",
   "phases": [
-    { "name": "EOLine", "solved": [{ "orbit": "EDGES", "only": "orientation" }, { "orbit": "EDGES", "all": ["D", "F"] }, { "orbit": "EDGES", "all": ["D", "B"] }] },
+    { "name": "EOCross", "solved": [{ "orbit": "EDGES", "only": "orientation" }, { "orbit": "EDGES", "any": ["D"] }] },
     { "name": "F2L", "solved": [{ "orbit": "EDGES", "out": ["U"] }, { "orbit": "CORNERS", "out": ["U"] }] }
   ],
   "lastLayer": {

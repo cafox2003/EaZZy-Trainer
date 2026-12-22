@@ -4,6 +4,7 @@ import type { Solve } from "./types";
 export interface Storage {
   loadSolves(): Promise<Solve[]>;
   saveSolve(s: Solve): Promise<void>;
+  deleteSolve(at: number): Promise<void>;
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
 }
@@ -17,6 +18,10 @@ export const localStorageBackend: Storage = {
   async saveSolve(s) {
     const all = await this.loadSolves();
     localStorage.setItem(SOLVES, JSON.stringify([...all, s]));
+  },
+  async deleteSolve(at) {
+    const all = await this.loadSolves();
+    localStorage.setItem(SOLVES, JSON.stringify(all.filter((s) => s.at !== at)));
   },
   getSetting: (k) => localStorage.getItem(`setting:${k}`),
   setSetting: (k, v) => localStorage.setItem(`setting:${k}`, v),

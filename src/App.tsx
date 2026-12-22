@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { loadMethods } from "./data";
 import { rotationString } from "./orientation";
 import { parseScramble } from "./scramble";
-import { durations, segment, stepsFor } from "./segment";
+import { segment, stepsFor } from "./segment";
+import { Breakdown } from "./Breakdown";
 import { useSession } from "./session";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
@@ -42,37 +43,6 @@ function Timer({ phase, startedAt, lastTime }: { phase: string; startedAt: numbe
   return <div className={`timer ${phase}`}>{formatTime(ms)}</div>;
 }
 
-function Breakdown({ solve, history }: { solve: Solve; history: Solve[] }) {
-  if (!solve.phases) return <section className="card"><h2>Last solve</h2><p className="status">Could not split this solve into phases (the cube may not have started solved).</p></section>;
-  const dur = durations(solve.phases);
-  const hist = history.filter((h) => h.phases?.length === solve.phases!.length).map((h) => durations(h.phases!));
-  const avg = (i: number) => hist.reduce((a, d) => a + d[i], 0) / hist.length;
-  return (
-    <section className="card">
-      <h2>Last solve by phase</h2>
-      <div className="bar">
-        {solve.phases.map((p, i) => <div key={p.name} className={`seg c${i % 5}`} style={{ flexGrow: Math.max(dur[i], 1) }} title={p.name} />)}
-      </div>
-      <table>
-        <thead><tr><th>Phase</th><th>Time</th><th>%</th><th>Moves</th><th>TPS</th><th>Pause</th><th>Avg time</th></tr></thead>
-        <tbody>
-          {solve.phases.map((p, i) => (
-            <tr key={p.name}>
-              <td><span className={`dot c${i % 5}`} /> {p.name}</td>
-              <td>{formatTime(dur[i])}</td>
-              <td>{Math.round((dur[i] / solve.time) * 100)}%</td>
-              <td>{p.moves}</td>
-              <td>{dur[i] ? (p.moves / (dur[i] / 1000)).toFixed(2) : "-"}</td>
-              <td>{formatTime(p.pause)}</td>
-              <td>{formatTime(avg(i))}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
 const STATUS = {
   scrambling: "Apply the scramble on your cube",
   ready: "Scrambled. Timer starts on your first move",
@@ -85,6 +55,7 @@ export function App({ storage }: { storage: Storage }) {
   const [ll, setLL] = useState(storage.getSetting("ll") ?? "");
   const [orientation, setOrientation] = useState(storage.getSetting("orientation") ?? "");
   const [solves, setSolves] = useState<Solve[]>([]);
+  const [selected, setSelected] = useState<number | null>(null); // `at` of the solve being inspected; null = latest
   const viz = useRef<VizApi | null>(null);
 
   useEffect(() => {
@@ -107,6 +78,7 @@ export function App({ storage }: { storage: Storage }) {
       const done = phases ? { ...solve, phases } : solve;
       storage.saveSolve(done);
       setSolves((all) => [...all, done]);
+      setSelected(null);
     });
   });
 
@@ -116,8 +88,12 @@ export function App({ storage }: { storage: Storage }) {
   };
 
   const times = solves.map((x) => x.time);
-  const recent = solves.slice(-10).reverse();
-  const last = solves[solves.length - 1];
+  const shown = solves.find((x) => x.at === selected) ?? solves[solves.length - 1];
+  const remove = (at: number) => {
+    storage.deleteSolve(at);
+    setSolves((all) => all.filter((x) => x.at !== at));
+    setSelected(null);
+  };
 
   return (
     <main>
@@ -170,27 +146,35 @@ export function App({ storage }: { storage: Storage }) {
         </div>
       </section>
 
-      {last && <Breakdown solve={last} history={solves.filter((x) => x.method === last.method && x.lastLayer === last.lastLayer)} />}
+      {shown && (
+        <Breakdown
+          solve={shown}
+          history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
+          onDelete={() => remove(shown.at)}
+        />
+      )}
 
       <section className="card">
-        <h2>Session</h2>
+        <h2>Session (click a solve to inspect it)</h2>
         <div className="stats">
           <div><b>{formatTime(times.length ? Math.min(...times) : null)}</b><span>best</span></div>
           <div><b>{formatTime(ao(times, 5))}</b><span>ao5</span></div>
           <div><b>{formatTime(ao(times, 12))}</b><span>ao12</span></div>
           <div><b>{solves.length}</b><span>solves</span></div>
         </div>
-        <table>
-          <thead><tr><th>Time</th><th>Moves</th><th>TPS</th><th>Method</th><th>Orientation</th></tr></thead>
-          <tbody>
-            {recent.map((x) => (
-              <tr key={x.at}>
-                <td>{formatTime(x.time)}</td><td>{x.moves.length}</td><td>{(x.moves.length / (x.time / 1000)).toFixed(2)}</td>
-                <td>{methods[x.method]?.name ?? x.method}</td><td>{x.orientation || "standard"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Time</th><th>Moves</th><th>TPS</th><th>Method</th><th>Orientation</th></tr></thead>
+            <tbody>
+              {[...solves].reverse().map((x) => (
+                <tr key={x.at} className={x.at === shown?.at ? "picked" : "pick"} onClick={() => setSelected(x.at)}>
+                  <td>{formatTime(x.time)}</td><td>{x.moves.length}</td><td>{(x.moves.length / (x.time / 1000)).toFixed(2)}</td>
+                  <td>{methods[x.method]?.name ?? x.method}</td><td>{x.orientation || "standard"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </main>
   );

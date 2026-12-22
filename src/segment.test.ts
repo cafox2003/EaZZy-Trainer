@@ -32,6 +32,13 @@ test("a broken cross is split from the rest; pause and durations are reported", 
   expect(r![0].pause).toBe(500);
 });
 
+test("ZZ EOCross needs EO and the whole cross; a D turn breaks only the cross", async () => {
+  const d = await segment({ scramble: "D", orientation: "", moves: moves("D'") }, stepsFor(method("zz"), "zbll"));
+  expect(d!.map((p) => [p.name, p.end])).toEqual([["EOCross", 100], ["F2L", 100], ["ZBLL", 100]]);
+  const f = await segment({ scramble: "F", orientation: "", moves: moves("F'") }, stepsFor(method("zz"), "zbll"));
+  expect(f![0].end).toBe(100); // F flips edges, so EO is only back after F'
+});
+
 test("ZZ COLL accepts corners that are one AUF off", async () => {
   // scramble: U (corners only off by an AUF, EO fine); COLL counts as done immediately
   const r = await segment({ scramble: "U", orientation: "", moves: moves("U'") }, stepsFor(method("zz"), "coll-epll"));
