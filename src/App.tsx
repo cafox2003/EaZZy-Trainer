@@ -4,7 +4,6 @@ import { rotationString } from "./orientation";
 import { parseScramble } from "./scramble";
 import { segment, stepsFor } from "./segment";
 import { Breakdown } from "./Breakdown";
-import { Section } from "./Section";
 import { AlgReference } from "./AlgReference";
 import { useSession, type Tap } from "./session";
 import { Timer } from "./Timer";
@@ -24,6 +23,14 @@ const ORIENTATIONS = [
   ...["x", "x'", "x2"].flatMap((x) => ["y", "y'", "y2"].map((y) => rotationString(x, y))),
 ];
 
+type Tab = "solve" | "analysis" | "trainer" | "algs";
+const TABS: [Tab, string][] = [["solve", "Solve"], ["analysis", "Analysis"], ["trainer", "Trainer"], ["algs", "Algorithms"]];
+
+const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+const REFRESH = "M21 12a9 9 0 1 1-3-6.7M21 3v6h-6";
+const MOON = "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z";
+const SUN = "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z";
+
 const STATUS = {
   scrambling: "Apply the scramble on your cube",
   ready: "Scrambled. Timer starts on your first move",
@@ -36,6 +43,10 @@ export function App({ storage }: { storage: Storage }) {
   const [ll, setLL] = useState(storage.getSetting("ll") ?? "");
   const [orientation, setOrientation] = useState(storage.getSetting("orientation") ?? "");
   const [solves, setSolves] = useState<Solve[]>([]);
+  const [tab, setTab] = useState<Tab>("solve");
+  const [theme, setTheme] = useState<"dark" | "light">(() => (storage.getSetting("theme") as "dark" | "light" | null) ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  const flipTheme = () => { const t = theme === "dark" ? "light" : "dark"; storage.setSetting("theme", t); setTheme(t); };
   const [selected, setSelected] = useState<number | null>(null); // `at` of the solve being inspected; null = latest
   const viz = useRef<VizApi | null>(null);
   const tap: Tap = useRef(null);
@@ -88,93 +99,116 @@ export function App({ storage }: { storage: Storage }) {
   };
 
   return (
-    <main>
-      <header>
+    <div className="app">
+      <header className="topbar">
         <h1>EaZZyTrainer</h1>
-        <div className="row">
+        <nav className="nav" aria-label="Sections">
+          {TABS.map(([id, name]) => (
+            <button key={id} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{name}</button>
+          ))}
+        </nav>
+        <div className="grow" />
+        <div className="cubebar">
           {s.cube ? (
             <>
               <span>● {s.cube.name()}</span>
+              <button onClick={s.reset} title="Tell the app your cube is solved right now (e.g. if it was mixed up when you connected)">Reset cube state</button>
               <button onClick={s.disconnect}>Disconnect</button>
             </>
           ) : (
             <button className="primary" onClick={s.connect}>Connect cube</button>
           )}
+          <button className="icon" onClick={flipTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
+            <Icon d={theme === "dark" ? SUN : MOON} />
+          </button>
         </div>
       </header>
       {s.error && <p className="error">{s.error}</p>}
 
-      <section className="top">
-        <div className="card">
-          <Timer phase={s.phase} startedAt={s.startedAt} lastTime={s.lastTime} />
-          <div className="status">{s.cube ? STATUS[s.phase] : "Connect your cube to start"}</div>
-          {s.scramble ? <Scramble text={s.scramble} phase={s.phase} idx={s.track.idx} undo={s.track.undo} /> : <div className="scramble">Generating scramble…</div>}
-          <div className="row" style={{ justifyContent: "center" }}>
-            <button onClick={s.newScramble}>Skip scramble</button>
-            <button onClick={s.reset} title="Tell the app your cube is solved right now (e.g. if it was mixed up when you connected)">Reset cube state</button>
+      <div className="solve" hidden={tab !== "solve"}>
+        <aside className="side">
+          <div className="card">
+            <div className="stats">
+              <div><b>{formatTime(times.length ? Math.min(...times) : null)}</b><span>best</span></div>
+              <div><b>{formatTime(ao(times, 5))}</b><span>ao5</span></div>
+              <div><b>{formatTime(ao(times, 12))}</b><span>ao12</span></div>
+              <div><b>{solves.length}</b><span>solves</span></div>
+            </div>
+          </div>
+          <div className="card">
+            <div className="scroll times">
+              <table>
+                <thead><tr><th /><th>Time</th><th>Moves</th><th>TPS</th></tr></thead>
+                <tbody>
+                  {[...solves].reverse().map((x) => (
+                    <tr key={x.at} className={x.at === shown?.at ? "picked pick" : "pick"} title="Analyse this solve" onClick={() => { setSelected(x.at); setTab("analysis"); }}>
+                      <td>
+                        <button className="x" aria-label="Delete this solve" title="Delete this solve" onClick={(e) => { e.stopPropagation(); window.confirm(`Delete ${formatTime(x.time)}?`) && remove(x.at); }}>✕</button>
+                      </td>
+                      <td>{formatTime(x.time)}</td><td>{x.moves.length}</td><td>{(x.moves.length / (x.time / 1000)).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!solves.length && <p className="muted">No solves yet.</p>}
+            </div>
+          </div>
+          <button className="danger" disabled={!solves.length} onClick={clearAll}>Clear all solves</button>
+        </aside>
+
+        <div className="center">
+          <div className="card">
+            <div className="scrambler">
+              {s.scramble ? <Scramble text={s.scramble} phase={s.phase} idx={s.track.idx} undo={s.track.undo} /> : <div className="scramble">Generating scramble…</div>}
+              <button className="icon" onClick={s.newScramble} aria-label="Next scramble" title="Skip to a new scramble"><Icon d={REFRESH} /></button>
+            </div>
+          </div>
+          <div className="card">
+            <div className="stage">
+              <div>
+                <Timer phase={s.phase} startedAt={s.startedAt} lastTime={s.lastTime} />
+                <div className="status">{s.cube ? STATUS[s.phase] : "Connect your cube to start"}</div>
+              </div>
+              <Viz api={viz} />
+            </div>
+          </div>
+          <div className="card opts">
+            <label>Method
+              <select value={method} onChange={pick("method", setMethod)}>
+                {Object.entries(methods).map(([id, m]) => <option key={id} value={id}>{m.name}</option>)}
+              </select>
+            </label>
+            <label>Last layer
+              <select value={llKey} onChange={pick("ll", setLL)}>
+                {def && Object.entries(def.lastLayer.options).map(([id, st]) => <option key={id} value={id}>{st.map((x) => x.name).join(" / ")}</option>)}
+              </select>
+            </label>
+            <label>Solving orientation
+              <select value={orientation} onChange={pick("orientation", setOrientation)}>
+                {ORIENTATIONS.map((o) => <option key={o} value={o}>{o || "standard"}</option>)}
+              </select>
+            </label>
           </div>
         </div>
-        <div className="card"><Viz api={viz} /></div>
-      </section>
+      </div>
 
-      <Section id="settings" title="Settings" storage={storage}>
-        <div className="row">
-          <label>Method
-            <select value={method} onChange={pick("method", setMethod)}>
-              {Object.entries(methods).map(([id, m]) => <option key={id} value={id}>{m.name}</option>)}
-            </select>
-          </label>
-          <label>Last layer
-            <select value={llKey} onChange={pick("ll", setLL)}>
-              {def && Object.entries(def.lastLayer.options).map(([id, st]) => <option key={id} value={id}>{st.map((x) => x.name).join(" / ")}</option>)}
-            </select>
-          </label>
-          <label>Solving orientation
-            <select value={orientation} onChange={pick("orientation", setOrientation)}>
-              {ORIENTATIONS.map((o) => <option key={o} value={o}>{o || "standard"}</option>)}
-            </select>
-          </label>
-        </div>
-      </Section>
+      <div hidden={tab !== "analysis"}>
+        {shown ? (
+          <Breakdown
+            solve={shown}
+            def={methods[shown.method]}
+            history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
+          />
+        ) : <p className="muted">Solve something and it shows up here.</p>}
+      </div>
 
-      {shown && (
-        <Breakdown
-          solve={shown}
-          def={methods[shown.method]}
-          history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
-          storage={storage}
-        />
-      )}
+      <div hidden={tab !== "trainer"}>
+        <Trainer state={trainer} update={updateTrainer} rotation={orientation} tap={tap} connected={!!s.cube} />
+      </div>
 
-      <Section id="session" title="Session · click a time to analyse it" storage={storage}>
-        <div className="stats">
-          <div><b>{formatTime(times.length ? Math.min(...times) : null)}</b><span>best</span></div>
-          <div><b>{formatTime(ao(times, 5))}</b><span>ao5</span></div>
-          <div><b>{formatTime(ao(times, 12))}</b><span>ao12</span></div>
-          <div><b>{solves.length}</b><span>solves</span></div>
-          <button className="danger" disabled={!solves.length} onClick={clearAll}>Clear all solves</button>
-        </div>
-        <div className="scroll">
-          <table>
-            <thead><tr><th /><th>Time</th><th>Moves</th><th>TPS</th><th>Method</th><th>Orientation</th></tr></thead>
-            <tbody>
-              {[...solves].reverse().map((x) => (
-                <tr key={x.at} className={x.at === shown?.at ? "picked" : "pick"} onClick={() => setSelected(x.at)}>
-                  <td>
-                    <button className="x" title="Delete this solve" onClick={(e) => { e.stopPropagation(); window.confirm(`Delete ${formatTime(x.time)}?`) && remove(x.at); }}>✕</button>
-                  </td>
-                  <td>{formatTime(x.time)}</td><td>{x.moves.length}</td><td>{(x.moves.length / (x.time / 1000)).toFixed(2)}</td>
-                  <td>{methods[x.method]?.name ?? x.method}</td><td>{x.orientation || "standard"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Section>
-
-      <Trainer storage={storage} state={trainer} update={updateTrainer} rotation={orientation} tap={tap} connected={!!s.cube} />
-
-      <AlgReference storage={storage} trainer={{ state: trainer, update: updateTrainer }} />
-    </main>
+      <div hidden={tab !== "algs"}>
+        <AlgReference trainer={{ state: trainer, update: updateTrainer }} />
+      </div>
+    </div>
   );
 }

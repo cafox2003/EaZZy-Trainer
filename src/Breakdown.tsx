@@ -47,7 +47,7 @@ function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
   );
 }
 
-export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?: MethodDef; history: Solve[]; storage: Storage }) {
+export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodDef; history: Solve[] }) {
   const [tab, setTab] = useState<"overview" | "recon">("recon");
   const [step, setStep] = useState<number | null>(null); // phase shown on the cube, null = whole solve
   const [open, setOpen] = useState<number | null>(null); // phase whose insight is expanded
@@ -75,7 +75,7 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
   const parts = (phases ?? []).map((p) => { starts.push(from); return solve.moves.slice(from, (from += p.moves)); });
 
   return (
-    <Section id="analysis" title={`Solve analysis · ${formatTime(solve.time)} · ${new Date(solve.at).toLocaleString()}`} storage={storage}>
+    <Section title={`Solve analysis · ${formatTime(solve.time)} · ${new Date(solve.at).toLocaleString()}`}>
       <div className="tabs">
         <button className={tab === "recon" ? "on" : ""} onClick={() => setTab("recon")}>Reconstruction</button>
         <button className={tab === "overview" ? "on" : ""} onClick={() => setTab("overview")}>Overview</button>

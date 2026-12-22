@@ -50,7 +50,7 @@ export function CaseDiagram({ alg, edges }: { alg: string; edges: "oriented" | "
   return <div ref={host} style={{ width: 110, height: 110, flex: "none" }} />; // flex: none, or long algs squeeze the diagram
 }
 
-export function AlgReference({ storage, trainer }: { storage: Storage; trainer: TrainerHandle }) {
+export function AlgReference({ trainer }: { trainer: TrainerHandle }) {
   const [set, setSet] = useState<string>(SETS[0].id);
   const edges = SETS.find((s) => s.id === set)!.edges;
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -59,7 +59,7 @@ export function AlgReference({ storage, trainer }: { storage: Storage; trainer: 
 
   const cases = [...new Set(entries.map((e) => e.name))].map((name) => ({ name, algs: entries.filter((e) => e.name === name).map((e) => e.alg) }));
   return (
-    <Section id="algs" title="Algorithm reference" storage={storage}>
+    <Section title="Algorithm reference">
       <div className="row" style={{ marginBottom: ".75rem" }}>
         <label>Set
           <select value={set} onChange={(e) => setSet(e.target.value)}>{SETS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -71,13 +71,13 @@ export function AlgReference({ storage, trainer }: { storage: Storage; trainer: 
         {cases.map((c) => (
           <div key={c.name} className="case">
             <CaseDiagram alg={c.algs[0]} edges={edges} />
-            <div>
+            <div className="algs">
               <b>{c.name}</b>
               {c.algs.map((a) => <div key={a} className="mono">{a}</div>)}
-              {trainer.state.items.some((i) => i.id === `${set}:${c.name}`)
-                ? <span className="muted">✓ in trainer</span>
-                : <button onClick={() => trainer.update((t) => addItems({ ...t, dismissed: t.dismissed.filter((d) => d !== `${set}:${c.name}`) }, [algItem(set, c.name, c.algs, SET_GOAL[set])]))}>+ Train</button>}
             </div>
+            {trainer.state.items.some((i) => i.id === `${set}:${c.name}`)
+              ? <span className="muted">In trainer</span>
+              : <button onClick={() => trainer.update((t) => addItems({ ...t, dismissed: t.dismissed.filter((d) => d !== `${set}:${c.name}`) }, [algItem(set, c.name, c.algs, SET_GOAL[set])]))}>+ Train</button>}
           </div>
         ))}
       </div>

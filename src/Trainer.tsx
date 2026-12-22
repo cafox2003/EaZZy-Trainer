@@ -30,7 +30,7 @@ type Stage = "ready" | "running" | "done" | "demo";
 // Working fields for the rep in progress; the cube's move handler is registered once, so it reads these through a ref.
 interface Run { tracker: Tracker | null; drill: Drill | null; item: Item | null; stage: Stage; pattern: KPattern | null; moves: string[]; t0: number; peeked: boolean }
 
-export function Trainer({ storage, state, update, rotation, tap, connected }: TrainerHandle & { storage: Storage; rotation: string; tap: Tap; connected: boolean }) {
+export function Trainer({ state, update, rotation, tap, connected }: TrainerHandle & { rotation: string; tap: Tap; connected: boolean }) {
   const { items, settings } = state;
   const viz = useRef<VizApi | null>(null);
   const run = useRef<Run>({ tracker: null, drill: null, item: null, stage: "ready", pattern: null, moves: [], t0: 0, peeked: false });
@@ -131,7 +131,7 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
   const learned = items.filter(isLearned).length;
 
   return (
-    <Section id="trainer" title={`Trainer · ${items.length} cases${items.length ? `, ${learned} learned` : ""}`} storage={storage}>
+    <Section title={`Trainer · ${items.length} cases${items.length ? `, ${learned} learned` : ""}`}>
       <div className="row" style={{ marginBottom: ".75rem" }}>
         <label>Add automatically
           <select value={settings.autoAdd} onChange={(e) => set({ autoAdd: e.target.value as TrainerSettings["autoAdd"] })}>
