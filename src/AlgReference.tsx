@@ -7,6 +7,7 @@ import { bottomLayerMask } from "./mask";
 import { Section } from "./Section";
 import type { Storage } from "./storage";
 import type { Entry } from "./cases";
+import { addItems, algItem, SET_GOAL, type TrainerHandle } from "./trainer";
 
 const SETS = [
   { id: "coll", name: "COLL", edges: "oriented" },
@@ -29,7 +30,7 @@ function recolor(svg: SVGElement) {
 }
 
 // Top view of the case the first alg solves, yellow on top (x2), showing only the last layer.
-function CaseDiagram({ alg, edges }: { alg: string; edges: "oriented" | "full" }) {
+export function CaseDiagram({ alg, edges }: { alg: string; edges: "oriented" | "full" }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let wrapper: HTMLElement | undefined;
@@ -48,7 +49,7 @@ function CaseDiagram({ alg, edges }: { alg: string; edges: "oriented" | "full" }
   return <div ref={host} style={{ width: 110, height: 110, flex: "none" }} />; // flex: none, or long algs squeeze the diagram
 }
 
-export function AlgReference({ storage }: { storage: Storage }) {
+export function AlgReference({ storage, trainer }: { storage: Storage; trainer: TrainerHandle }) {
   const [set, setSet] = useState<string>(SETS[0].id);
   const edges = SETS.find((s) => s.id === set)!.edges;
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -72,6 +73,9 @@ export function AlgReference({ storage }: { storage: Storage }) {
             <div>
               <b>{c.name}</b>
               {c.algs.map((a) => <div key={a} className="mono">{a}</div>)}
+              {trainer.state.items.some((i) => i.id === `${set}:${c.name}`)
+                ? <span className="muted">✓ in trainer</span>
+                : <button onClick={() => trainer.update((t) => addItems({ ...t, dismissed: t.dismissed.filter((d) => d !== `${set}:${c.name}`) }, [algItem(set, c.name, c.algs, SET_GOAL[set])]))}>+ Train</button>}
             </div>
           </div>
         ))}

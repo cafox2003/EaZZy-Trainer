@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { coalesceMoves, compressMoves } from "./moves";
-import { findCases, type CaseInfo } from "./cases";
-import { grade, recommend, type Grade, type PairRec } from "./recommend";
+import type { CaseInfo } from "./cases";
+import { analyse } from "./analysis";
+import { LABEL } from "./grades";
+import { grade, type Grade, type PairRec } from "./recommend";
 import { Replay } from "./Replay";
 import { Section } from "./Section";
 import { durations } from "./segment";
@@ -12,10 +14,6 @@ import type { MethodDef, Solve } from "./types";
 const tps = (moves: number, ms: number) => (ms ? (moves / (ms / 1000)).toFixed(2) : "-");
 const notation = (moves: Solve["moves"]) => compressMoves(moves.map((m) => m.move)).join(" ");
 
-const caseCache = new Map<number, (CaseInfo | null)[] | null>();
-const cache = new Map<number, (PairRec | null)[] | null>(); // recommendations per solve, so reopening a solve is instant
-
-const LABEL = { brilliant: "★ Brilliant", good: "✓ Good", inaccurate: "! Inaccurate", blunder: "✗ Blunder" } as const;
 
 function CaseInsight({ kase, moves, htm }: { kase: CaseInfo; moves: string; htm: number }) {
   const diff = htm - kase.best.htm;
@@ -55,22 +53,10 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
   const [recs, setRecs] = useState<(PairRec | null)[] | null | undefined>(undefined); // undefined = still working
   const [cases, setCases] = useState<(CaseInfo | null)[] | null>(null);
   useEffect(() => {
-    if (tab !== "recon" || !def) return setCases(null);
-    if (caseCache.has(solve.at)) return setCases(caseCache.get(solve.at)!);
+    if (tab !== "recon" || !def) { setCases(null); setRecs(null); return; }
     let live = true;
-    findCases(solve, def)
-      .catch(() => null)
-      .then((c) => { caseCache.set(solve.at, c); if (live) setCases(c); });
-    return () => { live = false; };
-  }, [tab, solve, def]);
-  useEffect(() => {
-    if (tab !== "recon" || !def?.f2lMoves || !solve.phases) return setRecs(null);
-    if (cache.has(solve.at)) return setRecs(cache.get(solve.at));
-    let live = true;
-    setRecs(undefined);
-    recommend(solve, def)
-      .catch(() => null)
-      .then((r) => { cache.set(solve.at, r); if (live) setRecs(r); });
+    setRecs(def.f2lMoves && solve.phases ? undefined : null);
+    analyse(solve, def).then((a) => { if (live) { setCases(a.cases); setRecs(def.f2lMoves && solve.phases ? a.recs : null); } });
     return () => { live = false; };
   }, [tab, solve, def]);
   const phases = solve.phases;

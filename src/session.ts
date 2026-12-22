@@ -8,11 +8,14 @@ import type { VizApi } from "./Viz";
 import { Tracker, parseScramble } from "./scramble";
 import type { Solve } from "./types";
 
+// While set, the handler gets every cube move first; returning true keeps the session from acting on it (the trainer uses this).
+export type Tap = { current: ((raw: string, timeStamp: number) => boolean) | null };
+
 export type Phase = "scrambling" | "ready" | "solving";
 type Result = Pick<Solve, "time" | "moves" | "scramble">;
 
 // The tracked pattern mirrors the physical cube. It starts solved; use reset() if the cube was mixed up when connected.
-export function useSession(rotation: string, viz: { current: VizApi | null }, onSolve: (r: Result) => void) {
+export function useSession(rotation: string, viz: { current: VizApi | null }, onSolve: (r: Result) => void, tap: Tap) {
   const [phase, setPhase] = useState<Phase>("scrambling");
   const [scramble, setScramble] = useState("");
   const [cube, setCube] = useState<BluetoothPuzzle>();
@@ -64,6 +67,7 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     if (!c.pattern) return;
     const raw = e.latestAlgLeaf.toString();
     c.pattern = c.pattern.applyMove(raw); // state is tracked in the cube's own frame, so rotation never affects it
+    if (tap.current?.(raw, e.timeStamp)) return; // drilling in the trainer: the physical cube is not part of the session
     const move = remapMove(raw, c.activeRot); // activeRot is "" while scrambling
     viz.current?.move(move);
 
@@ -86,7 +90,7 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
       c.onSolve({ time, moves: c.moves, scramble: c.scramble });
       newScramble();
     }
-  }, [viz, newScramble]);
+  }, [viz, newScramble, tap]);
 
   useEffect(() => { newScramble(); }, [newScramble]);
 

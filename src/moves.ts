@@ -40,3 +40,9 @@ function coalescePass(moves: string[]): string[] {
   flush();
   return out;
 }
+
+/** Moves in an alg as a speedcuber counts them: half turns once, whole-cube rotations not at all. */
+export const moveCount = (alg: string) => alg.split(/\s+/).filter((m) => m && !/^[xyz]/.test(m)).length;
+
+/** Only quarter and half turns of the six faces, i.e. something a smart cube can report move by move. */
+export const isFaceAlg = (alg: string) => /^[UDLRFB]['2]?(\s+[UDLRFB]['2]?)*$/.test(alg.trim());

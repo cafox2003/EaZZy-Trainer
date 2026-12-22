@@ -6,7 +6,12 @@ import { segment, stepsFor } from "./segment";
 import { Breakdown } from "./Breakdown";
 import { Section } from "./Section";
 import { AlgReference } from "./AlgReference";
-import { useSession } from "./session";
+import { useSession, type Tap } from "./session";
+import { Timer } from "./Timer";
+import { Trainer } from "./Trainer";
+import { useTrainer } from "./trainerStore";
+import { analyse } from "./analysis";
+import { addItems, suggestItems } from "./trainer";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
 import type { Storage } from "./storage";
@@ -34,17 +39,6 @@ function Scramble({ text, phase, idx, undo }: { text: string; phase: string; idx
   );
 }
 
-function Timer({ phase, startedAt, lastTime }: { phase: string; startedAt: number; lastTime: number | null }) {
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    if (phase !== "solving") return;
-    let id = requestAnimationFrame(function tick() { setNow(performance.now()); id = requestAnimationFrame(tick); });
-    return () => cancelAnimationFrame(id);
-  }, [phase]);
-  const ms = phase === "solving" ? Math.max(0, now - startedAt) : phase === "ready" ? 0 : lastTime;
-  return <div className={`timer ${phase}`}>{formatTime(ms)}</div>;
-}
-
 const STATUS = {
   scrambling: "Apply the scramble on your cube",
   ready: "Scrambled. Timer starts on your first move",
@@ -59,6 +53,8 @@ export function App({ storage }: { storage: Storage }) {
   const [solves, setSolves] = useState<Solve[]>([]);
   const [selected, setSelected] = useState<number | null>(null); // `at` of the solve being inspected; null = latest
   const viz = useRef<VizApi | null>(null);
+  const tap: Tap = useRef(null);
+  const [trainer, updateTrainer] = useTrainer(storage);
 
   useEffect(() => {
     loadMethods().then(setMethods);
@@ -70,19 +66,21 @@ export function App({ storage }: { storage: Storage }) {
 
   // the session callback is registered once, so read current settings through a ref
   const steps = def ? stepsFor(def, llKey) : [];
-  const settings = useRef({ method, lastLayer: llKey, orientation, steps });
-  settings.current = { method, lastLayer: llKey, orientation, steps };
+  const settings = useRef({ method, lastLayer: llKey, orientation, steps, def });
+  settings.current = { method, lastLayer: llKey, orientation, steps, def };
 
   const s = useSession(orientation, viz, (r) => {
-    const { steps, ...rest } = settings.current;
+    const { steps, def, ...rest } = settings.current;
     const solve: Solve = { at: Date.now(), ...rest, ...r };
     segment(solve, steps).catch(() => null).then((phases) => {
       const done = phases ? { ...solve, phases } : solve;
       storage.saveSolve(done);
       setSolves((all) => [...all, done]);
       setSelected(null);
+      // blunders and inaccuracies go straight into the trainer
+      if (def && phases) analyse(done, def).then((a) => updateTrainer((t) => addItems(t, suggestItems(done, steps, a, t.settings))));
     });
-  });
+  }, tap);
 
   const pick = (key: string, set: (v: string) => void) => (e: { target: { value: string } }) => {
     storage.setSetting(key, e.target.value);
@@ -181,7 +179,9 @@ export function App({ storage }: { storage: Storage }) {
         </div>
       </Section>
 
-      <AlgReference storage={storage} />
+      <Trainer storage={storage} state={trainer} update={updateTrainer} rotation={orientation} tap={tap} connected={!!s.cube} />
+
+      <AlgReference storage={storage} trainer={{ state: trainer, update: updateTrainer }} />
     </main>
   );
 }

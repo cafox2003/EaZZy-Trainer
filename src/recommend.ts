@@ -1,3 +1,4 @@
+import { Alg } from "cubing/alg";
 import type { KPattern } from "cubing/kpuzzle";
 import { coalesceMoves } from "./moves";
 import { holds, replay, resolve, stepsFor } from "./segment";
@@ -9,11 +10,21 @@ export type Grade = "brilliant" | "good" | "inaccurate" | "blunder";
 export const grade = (user: number, best: number): Grade =>
   user < best ? "brilliant" : user - best <= 2 ? "good" : user - best <= 5 ? "inaccurate" : "blunder";
 
+/** An F2L position, in enough detail to set it up on a virtual cube and to tell when it has been solved. */
+export interface F2LCase {
+  key: string; // identifies the position: which pair, where its pieces are, which pairs were already in
+  setup: string; // alg that produces the position from a solved cube
+  solution: string; // the shortest solution found
+  goal: { edges: number[]; corners: number[] }; // home slots that must be in place when it is solved
+  kept: string[]; // pairs that were already solved
+}
+
 export interface PairRec {
   pair: string; // the pair the user solved in this phase
   htm: number; // user's moves in this phase after redundant turns cancel (R R' is nothing), half turns counted once
   best: { alg: string; htm: number } | null; // shortest solution of that same pair; null if none within the limits
   grade: Grade | null;
+  case: F2LCase | null; // present when a solution was found
 }
 
 const FACES = "UDLRFB";
@@ -151,11 +162,24 @@ export async function recommend(solve: Solve, def: MethodDef): Promise<(PairRec 
     const alg = shortest(solved, ref, start, tr, base) ?? shortest(solved, ref, start, tr, withFallback);
     const mine = solve.moves.slice(a, from).map((m) => m.move);
     const htm = coalesceMoves(mine).length;
+    const where = (orbit: "EDGES" | "CORNERS", slot: number) => {
+      const d = start.patternData[orbit], i = d.pieces.indexOf(ref.patternData[orbit].pieces[slot]);
+      return `${i}.${d.orientation[i]}`;
+    };
+    const kept = solvedAtStart.map((x) => x.name).sort();
+    const solution = alg?.join(" ");
     out.push({
       pair: u.name,
       htm,
       best: alg && { alg: alg.join(" "), htm: alg.length },
       grade: alg && grade(htm, alg.length),
+      case: solution ? {
+        key: `f2l:${u.name}:${where("EDGES", u.edge)}:${where("CORNERS", u.corner)}:${kept.join("+")}`,
+        setup: new Alg(solution).invert().toString(),
+        solution,
+        goal: tr,
+        kept,
+      } : null,
     });
   }
   return out;
