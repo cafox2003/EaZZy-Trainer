@@ -5,6 +5,7 @@ import { parseScramble } from "./scramble";
 import { segment, stepsFor } from "./segment";
 import { Breakdown } from "./Breakdown";
 import { Section } from "./Section";
+import { AlgReference } from "./AlgReference";
 import { useSession } from "./session";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
@@ -179,6 +180,8 @@ export function App({ storage }: { storage: Storage }) {
           </table>
         </div>
       </Section>
+
+      <AlgReference storage={storage} />
     </main>
   );
 }

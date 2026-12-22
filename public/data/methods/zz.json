@@ -20,7 +20,7 @@
     "options": {
       "zbll": [{ "name": "ZBLL" }],
       "oll-pll": [{ "name": "OLL", "solved": [{ "orbit": "CORNERS", "any": ["U"], "only": "orientation" }] }, { "name": "PLL" }],
-      "coll-epll": [{ "name": "COLL", "auf": true, "solved": [{ "orbit": "CORNERS", "any": ["U"] }] }, { "name": "EPLL" }]
+      "coll-epll": [{ "name": "COLL", "algs": "coll", "auf": true, "solved": [{ "orbit": "CORNERS", "any": ["U"] }] }, { "name": "EPLL" }]
     }
   }
 }

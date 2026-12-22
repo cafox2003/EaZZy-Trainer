@@ -1,1 +1,62 @@
-# one alg per line: name: moves
+# COLL (corners of the last layer, edges already oriented). One alg per line: name: moves. A case with several algs repeats its name.
+# Source: Tao Yu's Alg-Trainer (https://github.com/tao-yu/Alg-Trainer, js/alg_list.js, taoCOLL), MIT License, Copyright (c) 2017-2021 Tao Yu. See NOTICE.txt.
+# Case numbers within a group are this file's order, not an official numbering. Every alg is checked by the test suite.
+Sune 1: R U R' U R U2 R'
+Sune 2: R U' L' U R' U' L
+Sune 3: U2 R U R' U R2 D R' U2 R D' R2
+Sune 4: U' R U R' U R U' R D R' U' R D' R2
+Sune 4: U2 R2 D' R U' R' D R U' R U R' U R
+Sune 5: R2 F R U R U' R' F' R U' R' U R
+Sune 5: U2 R2 D' R U2 R' D R2 U R' U R
+Sune 5: U R' D' R U R' D R2 U R' U2 R U R'
+Sune 6: U2 R U R' F' R U R' U R U2 R' F R U' R'
+Antisune 1: R' U' R U' R' U2 R
+Antisune 2: U2 L' U R U' L U R'
+Antisune 3: U2 R' U' R U' R2 D' R U2 R' D R2
+Antisune 4: R U R' F' R U2 R' U' R U' R' F R U' R'
+Antisune 5: R U R' F' R U2 R' U2 R' F R2 U' R'
+Antisune 5: U2 R2 D R' U2 R D' R2 U' R U' R'
+Antisune 6: U R' U' R U' R' U R' D' R U R' D R2
+L 1: R U R' U R U' R' U R U' R' U R U2 R'
+L 2: U' R U2 R D R' U2 R D' R2
+L 2: U2 R' F' R U R' U' R' F R2 U' R' U2 R
+L 3: U' F R' F' r U R U' r'
+L 4: R' U' R U R' F' R U R' U' R' F R2
+L 5: U2 R' U2 R' D' R U2 R' D R2
+L 6: F' r U R' U' r' F R
+T 1: R U2 R' U' R U' R2 U2 R U R' U R
+T 2: R' U R U2 L' R' U R U' L
+T 2: R' U' R' U' R U R' F' R U R' U' R' F R'
+T 3: U l' U' L U R U' r' F
+T 4: U2 F R U R' U' R U' R' U' R U R' F'
+T 5: R U R' U' R2 D R' U2 R D' R2 U R U' R'
+T 6: U' r U R' U' r' F R F'
+U 1: U2 R U R' U R U2 R2 U' R U' R' U2 R
+U 2: U2 R2 D R' U2 R D' R' U2 R'
+U 3: R' F R U' R' U' R U R' F' R U R' U' R' F R F' R
+U 3: U' r U R' U' r' F R2 U' R' U' R U2 R' U' F'
+U 4: F R U' R' U R U R' U R U' R' F'
+U 4: R' U2 R U R' U R' D' R U' R' D R U R
+U 5: R2 D' R U2 R' D R U2 R
+U 6: R2 D' R U R' D R U R U' R' U' R
+Pi 1: R U2 R2 U' R2 U' R2 U2 R
+Pi 2: U' R' U' R U' R' U R U' R' U R' D' R U R' D R2
+Pi 2: R' F2 R U2 R U2 R' F2 U' R U' R'
+Pi 3: U' R U R' U F' R U2 R' U2 R' F R
+Pi 3: U2 L' U R U' L U' R' U' R U' R'
+Pi 4: U R U2 R' U' F' R U2 R' U' R U' R' F R U' R'
+Pi 4: r' U' R U' R' U R U' R' U R' F R F' U r
+Pi 4: U2 R U2 R' U R' D' R U R' D R2 U' R' U R U' R'
+Pi 5: U R U R' U R U' R' U R U' R D R' U' R D' R2
+Pi 5: R U2 R' U' R U R' U2 L' U R U' L R'
+Pi 5: U' R U R' U F2 R U2 R' U2 R' F2 R
+Pi 6: R' U' F' R U R' U' R' F R2 U2 R' U2 R
+Pi 6: U F U R U' R' U R U2 R' U' R U R' F'
+H 1: R' U' R U' R' U R U' R' U2 R
+H 1: R U R' U R U' R' U R U2 R'
+H 1: U R U2 R' U' R U R' U' R U' R'
+H 2: F R U' R' U R U2 R' U' R U R' U' F'
+H 3: F R U R' U' R U R' U' R U R' U' F'
+H 4: R' F' R U2 R U2 R' F U' R U' R'
+H 4: U' l U' R U R' l' U L F' L' U L F L'
+H 4: R U R' U R U L' U R' U' L

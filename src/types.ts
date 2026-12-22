@@ -13,6 +13,7 @@ export interface Step {
   name: string;
   solved?: Cond[];
   auf?: boolean; // the step counts as done if one U turn away from done
+  algs?: string; // alg set in data/algs/ (e.g. "coll") whose case this step's starting position can be looked up in
   // Splits the step into one phase per unit (e.g. F2L pairs): unit k ends when k units have been solved for good.
   parts?: { units: { name: string; solved: Cond[] }[] };
 }

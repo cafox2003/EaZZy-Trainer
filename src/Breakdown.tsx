@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { compressMoves } from "./moves";
+import { findCases, type CaseInfo } from "./cases";
 import { recommend, type PairRec } from "./recommend";
 import { Replay } from "./Replay";
 import { Section } from "./Section";
@@ -11,9 +12,20 @@ import type { MethodDef, Solve } from "./types";
 const tps = (moves: number, ms: number) => (ms ? (moves / (ms / 1000)).toFixed(2) : "-");
 const notation = (moves: Solve["moves"]) => compressMoves(moves.map((m) => m.move)).join(" ");
 
+const caseCache = new Map<number, (CaseInfo | null)[] | null>();
 const cache = new Map<number, (PairRec | null)[] | null>(); // recommendations per solve, so reopening a solve is instant
 
 const LABEL = { brilliant: "★ Brilliant", good: "✓ Good", inaccurate: "! Inaccurate", blunder: "✗ Blunder" } as const;
+
+function CaseInsight({ kase, moves }: { kase: CaseInfo; moves: string }) {
+  return (
+    <div className="insight">
+      <div><b>{kase.name}</b> · reference {kase.algs.length > 1 ? "algs" : "alg"}:</div>
+      {kase.algs.map((a) => <div key={a} className="mono">{a}</div>)}
+      <div className="muted">Yours: <span className="mono">{moves}</span></div>
+    </div>
+  );
+}
 
 function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
   const diff = rec.best ? rec.htm - rec.best.htm : 0;
@@ -39,6 +51,16 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
   const [tab, setTab] = useState<"overview" | "recon">("recon");
   const [open, setOpen] = useState<number | null>(null); // phase whose insight is expanded
   const [recs, setRecs] = useState<(PairRec | null)[] | null | undefined>(undefined); // undefined = still working
+  const [cases, setCases] = useState<(CaseInfo | null)[] | null>(null);
+  useEffect(() => {
+    if (tab !== "recon" || !def) return setCases(null);
+    if (caseCache.has(solve.at)) return setCases(caseCache.get(solve.at)!);
+    let live = true;
+    findCases(solve, def)
+      .catch(() => null)
+      .then((c) => { caseCache.set(solve.at, c); if (live) setCases(c); });
+    return () => { live = false; };
+  }, [tab, solve, def]);
   useEffect(() => {
     if (tab !== "recon" || !def?.f2lMoves || !solve.phases) return setRecs(null);
     if (cache.has(solve.at)) return setRecs(cache.get(solve.at));
@@ -98,6 +120,7 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
             <p className="mono">Scramble: {solve.scramble}{solve.orientation && ` · held ${solve.orientation}`}</p>
             {phases ? phases.map((p, i) => {
               const rec = recs?.[i];
+              const kase = cases?.[i];
               const text = notation(parts[i]);
               return (
                 <div key={p.name} className="phase">
@@ -111,8 +134,10 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
                       <button className={`badge ${rec.grade}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[rec.grade]}</button>
                     )}
                     {rec && !rec.grade && <button className="badge" onClick={() => setOpen(open === i ? null : i)}>No suggestion</button>}
+                    {kase && <button className="badge case" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{kase.name}</button>}
                   </div>
                   {rec && open === i && <Insight rec={rec} moves={text} />}
+                  {kase && open === i && <CaseInsight kase={kase} moves={text} />}
                 </div>
               );
             }) : <div className="mono">{notation(solve.moves)}</div>}
