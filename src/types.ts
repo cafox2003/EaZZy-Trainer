@@ -13,16 +13,23 @@ export interface Step {
   name: string;
   solved?: Cond[];
   auf?: boolean; // the step counts as done if one U turn away from done
+  // Splits the step into one phase per unit (e.g. F2L pairs): unit k ends when k units have been solved for good.
+  parts?: { units: { name: string; solved: Cond[] }[] };
 }
 
 export interface MethodDef {
   name: string;
   phases: Step[];
   lastLayer: { default: string; options: Record<string, Step[]> };
+  // Enables F2L pair recommendations: the moves a solution may use, and half turns allowed only when nothing shorter-without exists.
+  f2lMoves?: string[];
+  f2lFallback?: string[];
 }
 
 export interface PhaseStat {
   name: string;
+  group?: number; // index of the method step this phase belongs to (pairs share their step's)
+  part?: number; // 1-based unit number for phases made by splitting a step into parts
   end: number; // ms from the first move
   moves: number;
   pause: number; // ms between the previous phase ending and this one's first move

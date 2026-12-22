@@ -149,6 +149,7 @@ export function App({ storage }: { storage: Storage }) {
       {shown && (
         <Breakdown
           solve={shown}
+          def={methods[shown.method]}
           history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
           storage={storage}
         />

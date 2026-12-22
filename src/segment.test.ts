@@ -11,13 +11,13 @@ const moves = (s: string, dt = 100) => s.split(" ").filter(Boolean).map((move, i
 
 test("a lone AUF leaves every step but the last done at the start", async () => {
   const r = await segment({ scramble: "U", orientation: "", moves: moves("U'") }, stepsFor(method("cfop"), "oll-pll"));
-  expect(r!.map((p) => [p.name, p.end])).toEqual([["Cross", 0], ["F2L", 0], ["OLL", 0], ["PLL", 100]]);
+  expect(r!.map((p) => [p.name, p.end])).toEqual([["Cross", 0], ["F2L 1", 0], ["F2L 2", 0], ["F2L 3", 0], ["F2L 4", 0], ["OLL", 0], ["PLL", 100]]);
 });
 
 test("the solve is read in the orientation it was done in", async () => {
   // scrambled layer ends up on the bottom after x2, so one D' fixes cross and F2L together
   const r = await segment({ scramble: "U", orientation: "x2", moves: moves("D'") }, stepsFor(method("cfop"), "oll-pll"));
-  expect(r!.map((p) => p.end)).toEqual([100, 100, 100, 100]);
+  expect(r!.map((p) => p.end)).toEqual([100, 100, 100, 100, 100, 100, 100]);
   expect(r![0].moves).toBe(1);
 });
 
@@ -34,7 +34,7 @@ test("a broken cross is split from the rest; pause and durations are reported", 
 
 test("ZZ EOCross needs EO and the whole cross; a D turn breaks only the cross", async () => {
   const d = await segment({ scramble: "D", orientation: "", moves: moves("D'") }, stepsFor(method("zz"), "zbll"));
-  expect(d!.map((p) => [p.name, p.end])).toEqual([["EOCross", 100], ["F2L", 100], ["ZBLL", 100]]);
+  expect(d!.map((p) => [p.name, p.end])).toEqual([["EOCross", 100], ["F2L 1", 100], ["F2L 2", 100], ["F2L 3", 100], ["F2L 4", 100], ["ZBLL", 100]]);
   const f = await segment({ scramble: "F", orientation: "", moves: moves("F'") }, stepsFor(method("zz"), "zbll"));
   expect(f![0].end).toBe(100); // F flips edges, so EO is only back after F'
 });
@@ -42,7 +42,7 @@ test("ZZ EOCross needs EO and the whole cross; a D turn breaks only the cross", 
 test("ZZ COLL accepts corners that are one AUF off", async () => {
   // scramble: U (corners only off by an AUF, EO fine); COLL counts as done immediately
   const r = await segment({ scramble: "U", orientation: "", moves: moves("U'") }, stepsFor(method("zz"), "coll-epll"));
-  expect(r!.map((p) => p.end)).toEqual([0, 0, 0, 100]);
+  expect(r!.map((p) => p.end)).toEqual([0, 0, 0, 0, 0, 0, 100]);
 });
 
 test("every shipped method file segments a trivially solved cube", async () => {
@@ -71,3 +71,14 @@ test("a full random solve segments into ordered phases for every method", async 
     expect(ends[ends.length - 1]).toBe(ms[ms.length - 1].t);
   }
 }, 60000);
+
+test("F2L is split into four pairs that end in order and share the step's group", async () => {
+  // R U R' breaks the FR pair only; solving it takes R U' R'
+  const r = await segment({ scramble: "R U R'", orientation: "", moves: moves("R U' R'") }, stepsFor(method("cfop"), "oll-pll"));
+  expect(r!.map((p) => p.name)).toEqual(["Cross", "F2L 1", "F2L 2", "F2L 3", "F2L 4", "OLL", "PLL"]);
+  expect(r!.slice(1, 5).map((p) => p.group)).toEqual([1, 1, 1, 1]);
+  const ends = r!.map((p) => p.end);
+  expect(ends).toEqual([...ends].sort((a, b) => a - b));
+  expect(r!.reduce((a, p) => a + p.moves, 0)).toBe(3);
+  expect(r![4].end).toBe(300); // the last pair ends with F2L itself
+});

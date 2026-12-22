@@ -1,0 +1,161 @@
+import type { KPattern } from "cubing/kpuzzle";
+import { compressMoves } from "./moves";
+import { holds, replay, resolve, stepsFor } from "./segment";
+import type { Cond, MethodDef, Solve } from "./types";
+
+export interface Option { pair: string; alg: string; htm: number }
+export interface PairRec {
+  solved: string | null; // the pair the user finished in this phase, if it was exactly one
+  htm: number; // user's moves in this phase, half turns counted once
+  usedFB: boolean; // user turned F or B, which breaks edge orientation
+  options: Option[]; // shortest alg for each unsolved pair, best first
+  unknown: string[]; // pairs with no solution within the limits
+}
+
+const FACES = "UDLRFB";
+const AXIS = [0, 0, 1, 1, 2, 2];
+const MAX_DEPTH = 10;
+const BUDGET = 2_000_000; // search nodes per query, so a hard case cannot freeze the page
+
+// Piece state = position * orientations + orientation. Edges and corners both have 24 states.
+const ORBITS = { EDGES: 2, CORNERS: 3 } as const;
+const N_STATES = 24;
+
+interface Mv { name: string; face: number; next: { EDGES: Int16Array; CORNERS: Int16Array } }
+
+function buildMoves(solved: KPattern, names: string[]): Mv[] {
+  return names.map((name) => {
+    const next = {} as Mv["next"];
+    for (const orbit of ["EDGES", "CORNERS"] as const) {
+      const mod = ORBITS[orbit];
+      const d = solved.applyMove(name).patternData[orbit];
+      const table = new Int16Array(N_STATES);
+      d.pieces.forEach((from, to) => { // the piece in slot `from` goes to slot `to`
+        for (let o = 0; o < mod; o++) table[from * mod + o] = to * mod + ((o + d.orientation[to]) % mod);
+      });
+      next[orbit] = table;
+    }
+    return { name, face: FACES.indexOf(name[0]), next };
+  });
+}
+
+/** Distance of every piece state (or pair of states) from its goal, over a move set that is closed under inverses. */
+function distances(goal: number, size: number, step: (s: number, m: Mv) => number, moves: Mv[]) {
+  const dist = new Uint8Array(size).fill(255);
+  dist[goal] = 0;
+  for (let queue = [goal]; queue.length; ) {
+    const nextQ: number[] = [];
+    for (const s of queue) for (const m of moves) {
+      const t = step(s, m);
+      if (dist[t] === 255) { dist[t] = dist[s] + 1; nextQ.push(t); }
+    }
+    queue = nextQ;
+  }
+  return dist;
+}
+
+interface Tracked { edges: number[]; corners: number[] } // home slots that must end up solved
+
+/** Shortest move list (within `moves`) that ends with every tracked piece home; the first edge/corner are the target pair. */
+function shortest(solved: KPattern, ref: KPattern, start: KPattern, tr: Tracked, moves: Mv[]): string[] | null {
+  const orbitInfo = (orbit: "EDGES" | "CORNERS", slots: number[]) => {
+    const mod = ORBITS[orbit], r = ref.patternData[orbit], s = start.patternData[orbit];
+    return {
+      goal: slots.map((h) => h * mod + r.orientation[h]),
+      state: slots.map((h) => { const i = s.pieces.indexOf(r.pieces[h]); return i * mod + s.orientation[i]; }),
+    };
+  };
+  const e = orbitInfo("EDGES", tr.edges), c = orbitInfo("CORNERS", tr.corners);
+  const dE = e.goal.map((g) => distances(g, N_STATES, (s, m) => m.next.EDGES[s], moves));
+  const dC = c.goal.map((g) => distances(g, N_STATES, (s, m) => m.next.CORNERS[s], moves));
+  const dP = distances(e.goal[0] * N_STATES + c.goal[0], N_STATES * N_STATES,
+    (s, m) => m.next.EDGES[Math.floor(s / N_STATES)] * N_STATES + m.next.CORNERS[s % N_STATES], moves);
+
+  const ne = e.state.length, nc = c.state.length;
+  const E = Array.from({ length: MAX_DEPTH + 1 }, () => new Int16Array(ne));
+  const C = Array.from({ length: MAX_DEPTH + 1 }, () => new Int16Array(nc));
+  E[0].set(e.state); C[0].set(c.state);
+  const path: Mv[] = [];
+  let nodes = 0, over = false;
+
+  const dfs = (g: number, limit: number, lastFace: number): boolean => {
+    const es = E[g], cs = C[g];
+    let h = dP[es[0] * N_STATES + cs[0]];
+    for (let i = 0; i < ne; i++) h = Math.max(h, dE[i][es[i]]);
+    for (let i = 0; i < nc; i++) h = Math.max(h, dC[i][cs[i]]);
+    if (h === 0) { path.length = g; return true; }
+    if (g + h > limit) return false;
+    if (++nodes > BUDGET) { over = true; return false; }
+    for (const m of moves) {
+      // never turn a face twice in a row, and fix an order within an axis so L R and R L are not both tried
+      if (lastFace >= 0 && (m.face === lastFace || (AXIS[m.face] === AXIS[lastFace] && m.face < lastFace))) continue;
+      for (let i = 0; i < ne; i++) E[g + 1][i] = m.next.EDGES[es[i]];
+      for (let i = 0; i < nc; i++) C[g + 1][i] = m.next.CORNERS[cs[i]];
+      path[g] = m;
+      if (dfs(g + 1, limit, m.face)) return true;
+      if (over) return false;
+    }
+    return false;
+  };
+
+  for (let limit = 1; limit <= MAX_DEPTH; limit++) {
+    if (dfs(0, limit, -1)) return path.map((m) => m.name);
+    if (over) return null;
+  }
+  return null;
+}
+
+const quarterTurns = (faces: string[]) => faces.flatMap((f) => [f, `${f}2`, `${f}'`]);
+
+/** For each F2L pair phase of the solve: what the user did, and the shortest solutions that were available. null elsewhere. */
+export async function recommend(solve: Solve, def: MethodDef): Promise<(PairRec | null)[] | null> {
+  if (!def.f2lMoves || !solve.phases) return null;
+  const steps = stepsFor(def, solve.lastLayer);
+  const si = steps.findIndex((s) => s.parts);
+  if (si < 0) return null;
+
+  const { solved, ref, states } = await replay(solve);
+  const before: { c: Cond; s: number[] }[] = steps.slice(0, si).flatMap((s) => resolve(solved, s.solved ?? []));
+  const units = steps[si].parts!.units.map((u) => {
+    const conds = resolve(solved, u.solved);
+    return { name: u.name, conds, edge: conds.find((x) => x.c.orbit === "EDGES")!.s[0], corner: conds.find((x) => x.c.orbit === "CORNERS")!.s[0] };
+  });
+  const base = buildMoves(solved, quarterTurns(def.f2lMoves));
+  const withFallback = buildMoves(solved, [...quarterTurns(def.f2lMoves), ...(def.f2lFallback ?? [])]);
+
+  const out: (PairRec | null)[] = [];
+  let from = 0;
+  for (const p of solve.phases) {
+    const a = from;
+    from += p.moves;
+    if (p.group !== si || !p.part || !p.moves) { out.push(null); continue; } // not a pair phase, or the pair was already solved
+    await new Promise((r) => setTimeout(r)); // let the page breathe between searches
+
+    const start = states[a], end = states[from];
+    const solvedAtStart = units.filter((u) => holds(ref, start, u.conds));
+    const todo = units.filter((u) => !solvedAtStart.includes(u));
+    const gained = todo.filter((u) => holds(ref, end, u.conds));
+
+    // pieces that must stay put: the cross (anything before F2L that fixes pieces) and pairs already solved
+    const edges = new Set<number>(), corners = new Set<number>();
+    for (const { c, s } of before) if (c.only !== "orientation") s.forEach((i) => (c.orbit === "EDGES" ? edges : corners).add(i));
+    for (const u of solvedAtStart) { edges.add(u.edge); corners.add(u.corner); }
+
+    const options: Option[] = [], unknown: string[] = [];
+    for (const u of todo) {
+      const tr = { edges: [u.edge, ...[...edges].filter((x) => x !== u.edge)], corners: [u.corner, ...[...corners].filter((x) => x !== u.corner)] };
+      const alg = shortest(solved, ref, start, tr, base) ?? shortest(solved, ref, start, tr, withFallback);
+      if (alg) options.push({ pair: u.name, alg: alg.join(" "), htm: alg.length });
+      else unknown.push(u.name);
+    }
+    const mine = solve.moves.slice(a, from).map((m) => m.move);
+    out.push({
+      solved: gained.length === 1 ? gained[0].name : null,
+      htm: compressMoves(mine).length,
+      usedFB: mine.some((m) => m[0] === "F" || m[0] === "B"),
+      options: options.sort((x, y) => x.htm - y.htm),
+      unknown,
+    });
+  }
+  return out;
+}

@@ -1,8 +1,19 @@
 {
   "name": "ZZ",
+  "f2lMoves": ["R", "U", "L", "D"],
+  "f2lFallback": ["F2", "B2"],
   "phases": [
     { "name": "EOCross", "solved": [{ "orbit": "EDGES", "only": "orientation" }, { "orbit": "EDGES", "any": ["D"] }] },
-    { "name": "F2L", "solved": [{ "orbit": "EDGES", "out": ["U"] }, { "orbit": "CORNERS", "out": ["U"] }] }
+    {
+      "name": "F2L",
+      "solved": [{ "orbit": "EDGES", "out": ["U"] }, { "orbit": "CORNERS", "out": ["U"] }],
+      "parts": { "name": "pair", "units": [
+        { "name": "FR", "solved": [{ "orbit": "EDGES", "all": ["F", "R"] }, { "orbit": "CORNERS", "all": ["D", "F", "R"] }] },
+        { "name": "FL", "solved": [{ "orbit": "EDGES", "all": ["F", "L"] }, { "orbit": "CORNERS", "all": ["D", "F", "L"] }] },
+        { "name": "BR", "solved": [{ "orbit": "EDGES", "all": ["B", "R"] }, { "orbit": "CORNERS", "all": ["D", "B", "R"] }] },
+        { "name": "BL", "solved": [{ "orbit": "EDGES", "all": ["B", "L"] }, { "orbit": "CORNERS", "all": ["D", "B", "L"] }] }
+      ] }
+    }
   ],
   "lastLayer": {
     "default": "zbll",

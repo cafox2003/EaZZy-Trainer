@@ -32,3 +32,4 @@ summary { cursor:pointer; font-size:.9rem; color:var(--muted); text-transform:up
 .tabs { display:flex; gap:.5rem; margin-bottom:.75rem; } .tabs button.on { background:var(--accent); border-color:var(--accent); color:#06101f; font-weight:600; }
 .recon { margin-bottom:.75rem; } .muted { color:var(--muted); font-size:.85rem; }
 button.x { padding:.1rem .45rem; color:var(--muted); }
+.rec { margin:.25rem 0 0 1.1rem; font-size:.9rem; } .opt { color:var(--muted); } .opt b { color:var(--text); } .warn { color:var(--warn); } .good { color:var(--ok); }
