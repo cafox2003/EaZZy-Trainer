@@ -4,6 +4,7 @@ import { rotationString } from "./orientation";
 import { parseScramble } from "./scramble";
 import { segment, stepsFor } from "./segment";
 import { Breakdown } from "./Breakdown";
+import { Section } from "./Section";
 import { useSession } from "./session";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
@@ -125,8 +126,7 @@ export function App({ storage }: { storage: Storage }) {
         <div className="card"><Viz api={viz} /></div>
       </section>
 
-      <section className="card">
-        <h2>Settings</h2>
+      <Section id="settings" title="Settings" storage={storage}>
         <div className="row">
           <label>Method
             <select value={method} onChange={pick("method", setMethod)}>
@@ -144,18 +144,17 @@ export function App({ storage }: { storage: Storage }) {
             </select>
           </label>
         </div>
-      </section>
+      </Section>
 
       {shown && (
         <Breakdown
           solve={shown}
           history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
-          onDelete={() => remove(shown.at)}
+          storage={storage}
         />
       )}
 
-      <section className="card">
-        <h2>Session (click a solve to inspect it)</h2>
+      <Section id="session" title="Session · click a time to analyse it" storage={storage}>
         <div className="stats">
           <div><b>{formatTime(times.length ? Math.min(...times) : null)}</b><span>best</span></div>
           <div><b>{formatTime(ao(times, 5))}</b><span>ao5</span></div>
@@ -164,18 +163,21 @@ export function App({ storage }: { storage: Storage }) {
         </div>
         <div className="scroll">
           <table>
-            <thead><tr><th>Time</th><th>Moves</th><th>TPS</th><th>Method</th><th>Orientation</th></tr></thead>
+            <thead><tr><th>Time</th><th>Moves</th><th>TPS</th><th>Method</th><th>Orientation</th><th /></tr></thead>
             <tbody>
               {[...solves].reverse().map((x) => (
                 <tr key={x.at} className={x.at === shown?.at ? "picked" : "pick"} onClick={() => setSelected(x.at)}>
                   <td>{formatTime(x.time)}</td><td>{x.moves.length}</td><td>{(x.moves.length / (x.time / 1000)).toFixed(2)}</td>
                   <td>{methods[x.method]?.name ?? x.method}</td><td>{x.orientation || "standard"}</td>
+                  <td>
+                    <button className="x" title="Delete this solve" onClick={(e) => { e.stopPropagation(); window.confirm(`Delete ${formatTime(x.time)}?`) && remove(x.at); }}>✕</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </section>
+      </Section>
     </main>
   );
 }

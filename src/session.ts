@@ -39,20 +39,25 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     c.activeRot = rot;
   };
 
+  // Start following `scramble` from the tracked cube state.
+  const begin = (scramble: string) => {
+    const c = s.current;
+    c.pattern ??= c.solved;
+    c.scramble = scramble;
+    c.target = c.pattern!.applyAlg(scramble);
+    c.tracker = new Tracker(parseScramble(scramble).steps);
+    c.moves = [];
+    setTrack({ idx: 0, undo: [] });
+    setScramble(scramble);
+    go("scrambling");
+  };
+
   const newScramble = useCallback(async () => {
     const c = s.current;
     c.solved ??= (await cube3x3x3.kpuzzle()).defaultPattern();
     setActiveRot("");
-    const alg = await randomScrambleForEvent("333");
-    c.scramble = alg.toString();
-    c.pattern ??= c.solved;
-    c.target = c.pattern.applyAlg(alg);
-    c.tracker = new Tracker(parseScramble(c.scramble).steps);
-    c.moves = [];
-    setTrack({ idx: 0, undo: [] });
-    setScramble(c.scramble);
-    go("scrambling");
-  }, [viz]);
+    begin((await randomScrambleForEvent("333")).toString());
+  }, [viz]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onMove = useCallback((e: { latestAlgLeaf: { toString(): string }; timeStamp: number }) => {
     const c = s.current;
@@ -90,11 +95,14 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
 
   const connect = () =>
     connectSmartPuzzle().then((p) => { p.addAlgLeafListener(onMove); setCube(p); setError(""); }).catch((e) => setError(String(e)));
+  // The cube is solved right now: forget its tracked state but keep the current scramble.
   const reset = () => {
-    s.current.pattern = s.current.solved;
-    s.current.activeRot = "";
+    const c = s.current;
+    if (!c.solved) return;
+    c.pattern = c.solved;
+    c.activeRot = "";
     viz.current?.reset();
-    newScramble();
+    begin(c.scramble);
   };
   const disconnect = () => { cube?.disconnect(); setCube(undefined); };
 
