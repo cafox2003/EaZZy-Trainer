@@ -47,13 +47,14 @@ export async function segment(solve: Pick<Solve, "scramble" | "orientation" | "m
 
   const conds: Resolved[] = [];
   const out: PhaseStat[] = [];
-  const emit = (name: string, group: number, part: number | undefined, a: number, b: number) => {
+  const emit = (name: string, group: number, part: number | undefined, a: number, b: number, pair?: string) => {
     const at = (k: number) => (k ? solve.moves[k - 1].t : 0);
-    out.push({ name, group, ...(part ? { part } : {}), end: at(b), moves: b - a, pause: b > a ? solve.moves[a].t - at(a) : 0 });
+    out.push({ name, group, ...(part ? { part, pair } : {}), end: at(b), moves: b - a, pause: b > a ? solve.moves[a].t - at(a) : 0 });
   };
 
   let from = 0;
   for (const [si, step] of steps.entries()) {
+    const earlier = [...conds];
     conds.push(...resolve(solved, step.solved ?? []));
     let end = n;
     if (step.solved) {
@@ -63,18 +64,22 @@ export async function segment(solve: Pick<Solve, "scramble" | "orientation" | "m
       if (end < 0) return null;
     }
     if (step.parts) {
-      // pair k ends where the count of solved pairs last rises to k (a pair solved early and broken again does not count)
-      const units = step.parts.units.map((u) => resolve(solved, u.solved));
-      const count = states.map((s, i) => (i >= from && i <= end ? units.filter((u) => holds(ref, s, u)).length : 0));
+      // A unit is finished at the first moment the units finished before it are intact, the earlier steps still hold, and a new unit is
+      // solved. Counting solved units instead would be fooled by one pair being broken while another is inserted.
+      const units = step.parts.units.map((u) => ({ name: u.name, conds: resolve(solved, u.solved) }));
+      const done = new Set<string>();
       let prev = from;
       for (let k = 1; k <= units.length; k++) {
-        let e = end;
-        if (k < units.length) {
-          let last = -1;
-          for (let i = from; i <= end; i++) if (count[i] < k) last = i;
-          e = last < 0 ? from : Math.min(last + 1, end);
+        let e = end, fresh: (typeof units)[number] | undefined;
+        for (let i = prev; i <= end && !fresh; i++) {
+          const s = states[i];
+          if (!holds(ref, s, earlier) || units.some((u) => done.has(u.name) && !holds(ref, s, u.conds))) continue;
+          fresh = units.find((u) => !done.has(u.name) && holds(ref, s, u.conds));
+          if (fresh) e = i;
         }
-        emit(`${step.name} ${k}`, si, k, prev, e);
+        fresh ??= units.find((u) => !done.has(u.name))!;
+        done.add(fresh.name);
+        emit(`${step.name} ${k}`, si, k, prev, e, fresh.name);
         prev = e;
       }
     } else emit(step.name, si, undefined, from, end);

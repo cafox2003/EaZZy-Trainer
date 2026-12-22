@@ -82,3 +82,17 @@ test("F2L is split into four pairs that end in order and share the step's group"
   expect(r!.reduce((a, p) => a + p.moves, 0)).toBe(3);
   expect(r![4].end).toBe(300); // the last pair ends with F2L itself
 });
+
+test("pairs are told apart by identity: inserting one that disturbs an earlier pair does not merge phases", async () => {
+  // A real solve: BL, FR, FL (its L turns break BL on the way), BR (its R turns break FR on the way).
+  const seq = ["U' L U' L' U L U L'", "U' R U' R' U R U R'", "L' U2 L U' L' U L", "U2 R' U' R U R' U' R"];
+  const { Alg } = await import("cubing/alg");
+  const scramble = new Alg(seq.join(" ")).invert().toString();
+  const solution = seq.join(" ").split(" ").flatMap((m) => (m.includes("2") ? [m[0], m[0]] : [m]));
+  for (const id of ["cfop", "zz"]) {
+    const r = await segment({ scramble, orientation: "", moves: moves(solution.join(" ")) }, stepsFor(method(id), "zbll"));
+    const pairs = r!.filter((p) => p.part);
+    expect(pairs.map((p) => p.pair), id).toEqual(["BL", "FR", "FL", "BR"]);
+    expect(pairs.map((p) => p.moves), id).toEqual([8, 8, 8, 9]);
+  }
+});

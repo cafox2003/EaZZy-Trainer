@@ -136,10 +136,9 @@ export async function recommend(solve: Solve, def: MethodDef): Promise<(PairRec 
     if (p.group !== si || !p.part || !p.moves) { out.push(null); continue; } // not a pair phase, or the pair was skipped (already solved)
     await new Promise((r) => setTimeout(r)); // let the page breathe between searches
 
-    const start = states[a], end = states[from];
+    const start = states[a];
     const solvedAtStart = units.filter((u) => holds(ref, start, u.conds));
     const todo = units.filter((u) => !solvedAtStart.includes(u));
-    const gained = todo.filter((u) => holds(ref, end, u.conds));
 
     // pieces that must stay put: the cross (anything before F2L that fixes pieces) and pairs already solved
     const edges = new Set<number>(), corners = new Set<number>();
@@ -147,8 +146,8 @@ export async function recommend(solve: Solve, def: MethodDef): Promise<(PairRec 
     for (const u of solvedAtStart) { edges.add(u.edge); corners.add(u.corner); }
 
     // only the pair the user actually solved is judged, never compared with other pairs
-    if (gained.length !== 1) { out.push(null); continue; }
-    const u = gained[0];
+    const u = todo.find((x) => x.name === p.pair);
+    if (!u) { out.push(null); continue; }
     const tr = { edges: [u.edge, ...[...edges].filter((x) => x !== u.edge)], corners: [u.corner, ...[...corners].filter((x) => x !== u.corner)] };
     const alg = shortest(solved, ref, start, tr, base) ?? shortest(solved, ref, start, tr, withFallback);
     const mine = solve.moves.slice(a, from).map((m) => m.move);

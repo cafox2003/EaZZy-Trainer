@@ -30,6 +30,7 @@ export interface PhaseStat {
   name: string;
   group?: number; // index of the method step this phase belongs to (pairs share their step's)
   part?: number; // 1-based unit number for phases made by splitting a step into parts
+  pair?: string; // which unit (e.g. "FR") this part finished
   end: number; // ms from the first move
   moves: number;
   pause: number; // ms between the previous phase ending and this one's first move

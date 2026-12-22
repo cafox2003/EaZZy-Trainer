@@ -103,7 +103,7 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
               return (
                 <div key={p.name} className="phase">
                   <div className="pname">
-                    <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b>{rec && ` · ${rec.pair}`}
+                    <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b>{p.pair && ` · ${p.pair}`}
                     {p.moves > 0 && <span className="muted"> {p.moves} · {formatTime(dur[i])}</span>}
                   </div>
                   <div className="mono pmoves">{text || <span className="muted">skip</span>}</div>
