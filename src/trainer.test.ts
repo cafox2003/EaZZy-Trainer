@@ -30,6 +30,7 @@ function mockSolve(pairGrade: "good" | "inaccurate" | "blunder", collMoves: numb
   const steps: Step[] = [{ name: "F2L" }, { name: "COLL", algs: { set: "coll", solves: "corners" } }];
   const analysis: Analysis = {
     recs: [{ pair: "FR", htm: 4, best: { alg: "R U' R'", htm: 3 }, grade: pairGrade, case: { key: "f2l:FR:1", setup: "R U R'", solution: "R U' R'", goal: { edges: [1], corners: [2] }, kept: [] } }, null],
+    cross: null,
     cases: [null, { name: "Pi 2", algs: ["R U R'"], best: { alg: "R U R'", htm: 10 } }],
   };
   return { solve, steps, analysis };

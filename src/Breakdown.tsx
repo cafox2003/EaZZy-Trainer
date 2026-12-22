@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { coalesceMoves, compressMoves } from "./moves";
 import type { CaseInfo } from "./cases";
+import type { CrossRec } from "./eocross";
 import { analyse } from "./analysis";
 import { LABEL, withSkip } from "./grades";
 import { shortId } from "./trainer";
@@ -25,6 +26,17 @@ function CaseInsight({ kase, moves, htm }: { kase: CaseInfo; moves: string; htm:
       <div><b>Suggested</b> · {kase.best.htm} moves: <span className="mono">{kase.best.alg}</span></div>
       <div className="muted">{diff < 0 ? `${-diff} moves shorter than suggested.` : diff === 0 ? "Matches the shortest reference alg." : `${diff} moves longer than suggested.`}</div>
       {others.length > 0 && <div className="muted">Other algs: {others.map((a) => <span key={a} className="mono"> {a} ·</span>)}</div>}
+    </div>
+  );
+}
+
+function CrossInsight({ rec, name, moves }: { rec: CrossRec; name: string; moves: string }) {
+  const diff = rec.best ? rec.htm - rec.best.htm : 0;
+  return (
+    <div className="insight">
+      <div><b>Your {name}</b> · {rec.htm} moves: <span className="mono">{moves}</span></div>
+      {rec.best ? <div><b>Shortest</b> · {rec.best.htm} moves: <span className="mono">{rec.best.alg}</span></div> : <div className="muted">No short solution found.</div>}
+      {rec.best && <div className="muted">{diff === 0 ? "As short as possible." : `${diff} moves longer than the shortest. Rated more leniently than F2L pairs, since the shortest cross is hard to find by hand.`}</div>}
     </div>
   );
 }
@@ -54,11 +66,12 @@ export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodD
   const [open, setOpen] = useState<number | null>(null); // phase whose insight is expanded
   const [recs, setRecs] = useState<(PairRec | null)[] | null | undefined>(undefined); // undefined = still working
   const [cases, setCases] = useState<(CaseInfo | null)[] | null>(null);
+  const [cross, setCross] = useState<(CrossRec | null)[] | null>(null);
   useEffect(() => {
-    if (tab !== "recon" || !def) { setCases(null); setRecs(null); return; }
+    if (tab !== "recon" || !def) { setCases(null); setRecs(null); setCross(null); return; }
     let live = true;
     setRecs(def.f2lMoves && solve.phases ? undefined : null);
-    analyse(solve, def).then((a) => { if (live) { setCases(a.cases); setRecs(def.f2lMoves && solve.phases ? a.recs : null); } });
+    analyse(solve, def).then((a) => { if (live) { setCases(a.cases); setCross(a.cross); setRecs(def.f2lMoves && solve.phases ? a.recs : null); } });
     return () => { live = false; };
   }, [tab, solve, def]);
   useEffect(() => setStep(null), [solve.at]);
@@ -127,6 +140,7 @@ export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodD
             {phases ? phases.map((p, i) => {
               const rec = recs?.[i];
               const kase = cases?.[i];
+              const cr = cross?.[i];
               const userHtm = coalesceMoves(parts[i].map((m) => m.move)).length; // graded without redundant turns
               const text = notation(parts[i]);
               return (
@@ -141,12 +155,18 @@ export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodD
                       const g = withSkip(rec.grade, phases, i);
                       return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} title={g !== rec.grade ? "Brilliant: this also took care of the next step" : undefined}>{LABEL[g]}</button>;
                     })()}
+                    {cr?.grade && (() => {
+                      const g = withSkip(cr.grade, phases, i);
+                      return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[g]}</button>;
+                    })()}
+                    {cr && !cr.grade && <button className="badge" onClick={() => setOpen(open === i ? null : i)}>No suggestion</button>}
                     {rec && !rec.grade && <button className="badge" onClick={() => setOpen(open === i ? null : i)}>No suggestion</button>}
                     {kase && (() => {
                       const g: Grade = withSkip(grade(userHtm, kase.best.htm), phases, i);
                       return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[g]}</button>;
                     })()}
                   </div>
+                  {cr && open === i && <CrossInsight rec={cr} name={p.name} moves={text} />}
                   {rec && open === i && <Insight rec={rec} moves={text} />}
                   {kase && open === i && <CaseInsight kase={kase} moves={text} htm={userHtm} />}
                 </div>

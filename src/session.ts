@@ -28,7 +28,7 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
 
   const s = useRef({
     phase: "scrambling" as Phase, scramble: "", solved: null as KPattern | null, target: null as KPattern | null,
-    pattern: null as KPattern | null, tracker: null as Tracker | null, t0: 0, lastTs: 0, cube: null as BluetoothPuzzle | null, moves: [] as Result["moves"], rotation, activeRot: "", onSolve,
+    pattern: null as KPattern | null, tracker: null as Tracker | null, t0: 0, lastTs: 0, recent: [] as string[], cube: null as BluetoothPuzzle | null, moves: [] as Result["moves"], rotation, activeRot: "", onSolve,
   });
   s.current.rotation = rotation;
   s.current.onSolve = onSolve;
@@ -64,12 +64,21 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     begin((await randomScrambleForEvent("333")).toString());
   }, [viz]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const resetRef = useRef(() => {});
   const handle = useCallback((raw: string, timeStamp: number) => {
     const c = s.current;
     if (!c.pattern) return;
     c.lastTs = timeStamp;
     c.pattern = c.pattern.applyMove(raw); // state is tracked in the cube's own frame, so rotation never affects it
     if (tap.current?.(raw, timeStamp)) return; // drilling in the trainer: the physical cube is not part of the session
+
+    // four turns of D the same way (D D D D, or D2 D2): "my cube is solved now", unless a solve is running
+    c.recent = [...c.recent, raw].slice(-4);
+    if (c.phase !== "solving" && c.recent.length === 4 && c.recent.every((m) => m === c.recent[0] && m[0] === "D")) {
+      c.recent = [];
+      resetRef.current();
+      return;
+    }
     const move = remapMove(raw, c.activeRot); // activeRot is "" while scrambling
     viz.current?.move(move);
 
@@ -134,6 +143,7 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     viz.current?.reset();
     begin(c.scramble);
   };
+  resetRef.current = reset;
   const disconnect = () => { cube?.disconnect(); s.current.cube = null; setCube(undefined); };
 
   return { phase, scramble, cube, startedAt, lastTime, error, track, reset, connect, disconnect, newScramble };

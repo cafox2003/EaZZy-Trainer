@@ -37,9 +37,9 @@ const BUDGET_ALL_FACES = 1_000_000; // with all six faces (18 moves) a node cost
 const ORBITS = { EDGES: 2, CORNERS: 3 } as const;
 const N_STATES = 24;
 
-interface Mv { name: string; face: number; next: { EDGES: Int16Array; CORNERS: Int16Array } }
+export interface Mv { name: string; face: number; next: { EDGES: Int16Array; CORNERS: Int16Array } }
 
-function buildMoves(solved: KPattern, names: string[]): Mv[] {
+export function buildMoves(solved: KPattern, names: string[]): Mv[] {
   return names.map((name) => {
     const next = {} as Mv["next"];
     for (const orbit of ["EDGES", "CORNERS"] as const) {

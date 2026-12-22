@@ -4,6 +4,11 @@
   "version": "0.0.1",
   "private": true,
   "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cafox2003/EaZZy-Trainer.git"
+  },
+  "homepage": "https://github.com/cafox2003/EaZZy-Trainer",
   "type": "module",
   "scripts": {
     "dev": "vite",

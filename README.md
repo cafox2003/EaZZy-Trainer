@@ -7,7 +7,8 @@ EaZZyTrainer is a static web app (React + TypeScript + Vite) that connects to a 
 - Smart cube connection through Web Bluetooth, with a live virtual cube.
 - Scrambles and a timer.
 - Phase segmentation of each solve for CFOP, ZZ and Roux.
-- Per-step analysis and reconstruction: F2L pair grading, and COLL / OLL / PLL / EPLL case identification.
+- Per-step analysis and reconstruction: EOCross (or cross) rated against the shortest solution, F2L pair grading, and COLL / OLL / PLL / EPLL case identification.
+- Turn the D face four times the same way (outside a solve) to tell the app the cube is solved.
 - Trainer: blunders are added automatically, and drills run on the virtual cube. Cases can also be added by hand from the alg reference.
 - Colour-blind-safe step colours, light and dark mode.
 

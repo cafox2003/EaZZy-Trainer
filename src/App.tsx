@@ -46,13 +46,12 @@ export function App({ storage }: { storage: Storage }) {
   const [tab, setTab] = useState<Tab>("solve");
   const [theme, setTheme] = useState<"dark" | "light">(() => (storage.getSetting("theme") as "dark" | "light" | null) ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  // 1-3 switch tabs, 4 resets the cube state (not mid-solve), N skips the scramble, T flips the theme; ignored while typing in a field or holding a modifier
+  // 1-3 switch tabs, N skips the scramble, T flips the theme; ignored while typing in a field or holding a modifier
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, select, textarea")) return;
       const i = Number(e.key) - 1;
       if (i >= 0 && i < TABS.length) setTab(TABS[i][0]);
-      else if (e.key === "4") keys.current.reset();
       else if (e.key === "n") keys.current.newScramble();
       else if (e.key === "t") keys.current.flipTheme();
     };
@@ -60,7 +59,7 @@ export function App({ storage }: { storage: Storage }) {
     return () => removeEventListener("keydown", onKey);
   }, []);
   const flipTheme = () => { const t = theme === "dark" ? "light" : "dark"; storage.setSetting("theme", t); setTheme(t); };
-  const keys = useRef({ newScramble: () => {}, flipTheme: () => {}, reset: () => {} });
+  const keys = useRef({ newScramble: () => {}, flipTheme: () => {} });
   const [selected, setSelected] = useState<number | null>(null); // `at` of the solve being inspected; null = latest
   const viz = useRef<VizApi | null>(null);
   const tap: Tap = useRef(null);
@@ -92,7 +91,7 @@ export function App({ storage }: { storage: Storage }) {
     });
   }, tap);
 
-  keys.current = { newScramble: s.newScramble, flipTheme, reset: () => s.phase !== "solving" && s.reset() };
+  keys.current = { newScramble: s.newScramble, flipTheme };
 
   const pick = (key: string, set: (v: string) => void) => (e: { target: { value: string } }) => {
     storage.setSetting(key, e.target.value);
@@ -128,7 +127,7 @@ export function App({ storage }: { storage: Storage }) {
           {s.cube ? (
             <>
               <span>● {s.cube.name()}</span>
-              <button onClick={s.reset} title="Tell the app your cube is solved right now (e.g. if it was mixed up when you connected). Key: 4">Reset cube state</button>
+              <button onClick={s.reset} title="Tell the app your cube is solved right now (e.g. if it was mixed up when you connected). Same as turning D four times">Reset cube state</button>
               <button onClick={s.disconnect}>Disconnect</button>
             </>
           ) : (
@@ -224,9 +223,9 @@ export function App({ storage }: { storage: Storage }) {
       </div>
 
       <footer className="credits">
-        <a href="https://js.cubing.net/cubing/" target="_blank" rel="noreferrer">cubing.js</a> provides the Bluetooth cube connection, 3D cube and diagrams ·
-        default algs by <a href="https://github.com/tao-yu/Alg-Trainer" target="_blank" rel="noreferrer">Tao Yu's Alg-Trainer</a> ·
-        GPL-3.0 · <a href="https://github.com/cubing/cubing.js" target="_blank" rel="noreferrer">source of cubing.js</a>
+        <a href="https://github.com/cafox2003/EaZZy-Trainer" target="_blank" rel="noreferrer">EaZZyTrainer on GitHub</a> (GPL-3.0) ·
+        Bluetooth cube connection, 3D cube and diagrams by <a href="https://github.com/cubing/cubing.js" target="_blank" rel="noreferrer">cubing.js</a> ·
+        default algs from <a href="https://github.com/tao-yu/Alg-Trainer" target="_blank" rel="noreferrer">Tao Yu's Alg-Trainer</a>
       </footer>
     </div>
   );
