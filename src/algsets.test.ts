@@ -75,13 +75,17 @@ for (const [set, { entries, cases, solves }] of Object.entries(SETS)) {
 }
 
 test("the bottom-layer mask shows only the four bottom edges and corners, in regular colors", async () => {
-  const mask = bottomLayerMask(await kp(), "oriented");
-  const [e, c, ce] = mask.split(",").map((s) => s.split(":")[1]);
-  expect([e.length, c.length, ce.length]).toEqual([12, 8, 6]);
-  expect([...e].filter((x) => x === "O")).toHaveLength(4);
-  expect([...c].filter((x) => x === "-")).toHaveLength(4);
-  expect(bottomLayerMask(await kp(), "full")).toContain("EDGES:");
-  expect([...bottomLayerMask(await kp(), "full").split(",")[0]].filter((x) => x === "-")).toHaveLength(4);
+  const shown = (m: ReturnType<typeof bottomLayerMask>, orbit: string, first: string) =>
+    m.orbits[orbit].pieces.filter((p) => (p?.facelets[0] as unknown) === first).length;
+  const oriented = bottomLayerMask(await kp(), "oriented");
+  expect([oriented.orbits.EDGES.pieces.length, oriented.orbits.CORNERS.pieces.length, oriented.orbits.CENTERS.pieces.length]).toEqual([12, 8, 6]);
+  expect(shown(oriented, "EDGES", "regular")).toBe(4);
+  expect(shown(oriented, "EDGES", "dim")).toBe(8);
+  expect(shown(oriented, "CORNERS", "regular")).toBe(4);
+  // in COLL only an edge's top sticker is shown; the others are ignored
+  expect(oriented.orbits.EDGES.pieces.find((p) => (p?.facelets[0] as unknown) === "regular")!?.facelets[1]).toBe("ignored");
+  const full = bottomLayerMask(await kp(), "full");
+  expect(full.orbits.EDGES.pieces.find((p) => (p?.facelets[0] as unknown) === "regular")!?.facelets[1]).toBe("regular");
 });
 
 test("a ZZ solve's COLL phase gets its case and a grade", async () => {
