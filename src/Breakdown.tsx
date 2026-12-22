@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { compressMoves } from "./moves";
 import { findCases, type CaseInfo } from "./cases";
-import { recommend, type PairRec } from "./recommend";
+import { grade, recommend, type Grade, type PairRec } from "./recommend";
 import { Replay } from "./Replay";
 import { Section } from "./Section";
 import { durations } from "./segment";
@@ -17,12 +17,15 @@ const cache = new Map<number, (PairRec | null)[] | null>(); // recommendations p
 
 const LABEL = { brilliant: "★ Brilliant", good: "✓ Good", inaccurate: "! Inaccurate", blunder: "✗ Blunder" } as const;
 
-function CaseInsight({ kase, moves }: { kase: CaseInfo; moves: string }) {
+function CaseInsight({ kase, moves, htm }: { kase: CaseInfo; moves: string; htm: number }) {
+  const diff = htm - kase.best.htm;
+  const others = kase.algs.filter((a) => !kase.best.alg.includes(a));
   return (
     <div className="insight">
-      <div><b>{kase.name}</b> · reference {kase.algs.length > 1 ? "algs" : "alg"}:</div>
-      {kase.algs.map((a) => <div key={a} className="mono">{a}</div>)}
-      <div className="muted">Yours: <span className="mono">{moves}</span></div>
+      <div><b>{kase.name}</b> · yours, {htm} moves: <span className="mono">{moves}</span></div>
+      <div><b>Suggested</b> · {kase.best.htm} moves: <span className="mono">{kase.best.alg}</span></div>
+      <div className="muted">{diff < 0 ? `${-diff} moves shorter than suggested.` : diff === 0 ? "Matches the shortest reference alg." : `${diff} moves longer than suggested.`}</div>
+      {others.length > 0 && <div className="muted">Other algs: {others.map((a) => <span key={a} className="mono"> {a} ·</span>)}</div>}
     </div>
   );
 }
@@ -121,11 +124,12 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
             {phases ? phases.map((p, i) => {
               const rec = recs?.[i];
               const kase = cases?.[i];
+              const userHtm = compressMoves(parts[i].map((m) => m.move)).length;
               const text = notation(parts[i]);
               return (
                 <div key={p.name} className="phase">
                   <div className="pname">
-                    <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b>{p.pair && ` · ${p.pair}`}
+                    <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b>{(p.pair ?? kase?.name) && ` · ${p.pair ?? kase?.name}`}
                     {p.moves > 0 && <span className="muted"> {p.moves} · {formatTime(dur[i])}</span>}
                   </div>
                   <div className="mono pmoves">{text || <span className="muted">skip</span>}</div>
@@ -134,10 +138,13 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
                       <button className={`badge ${rec.grade}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[rec.grade]}</button>
                     )}
                     {rec && !rec.grade && <button className="badge" onClick={() => setOpen(open === i ? null : i)}>No suggestion</button>}
-                    {kase && <button className="badge case" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{kase.name}</button>}
+                    {kase && (() => {
+                      const g: Grade = grade(userHtm, kase.best.htm);
+                      return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[g]}</button>;
+                    })()}
                   </div>
                   {rec && open === i && <Insight rec={rec} moves={text} />}
-                  {kase && open === i && <CaseInsight kase={kase} moves={text} />}
+                  {kase && open === i && <CaseInsight kase={kase} moves={text} htm={userHtm} />}
                 </div>
               );
             }) : <div className="mono">{notation(solve.moves)}</div>}

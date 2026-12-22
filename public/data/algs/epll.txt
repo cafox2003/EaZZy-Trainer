@@ -1,1 +1,18 @@
-# one alg per line: name: moves
+# EPLL (edges of the last layer, corners already solved): the PLL cases that leave the corners alone. One alg per line: name: moves. A case with several algs repeats its name.
+# Source: Tao Yu's Alg-Trainer (https://github.com/tao-yu/Alg-Trainer, js/alg_list.js, PLL), MIT License, Copyright (c) 2017-2021 Tao Yu. See NOTICE.txt.
+# Only algs that return the cube to its starting orientation are kept. Every alg is checked by the test suite.
+Ua: U2 R2 U' R' U' R U R U R U' R
+Ua: R U' R U R U R U' R' U' R2
+Ua: M2 U M U2 M' U M2
+Ua: U2 M2 U M' U2 M U M2
+Ua: U2 R U R' U R' U' R2 U' R' U R' U R
+Ua: U' R2 U' S' U2 S U' R2
+Ub: R' U R' U' R' U' R' U R U R2
+Ub: U2 M2 U' M U2 M' U' M2
+Ub: M2 U' M' U2 M U' M2
+H: M2 U' M2 U2 M2 U' M2
+H: M2 U M2 U2 M2 U M2
+Z: M' U' M2 U' M2 U' M' U2 M2
+Z: U M' U M2 U M2 U M' U2 M2
+Z: U M2 U' M2 U' M' U2 M2 U2 M'
+Z: M2 U M2 U M' U2 M2 U2 M'

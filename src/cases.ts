@@ -4,19 +4,35 @@ import { holds, replay, resolve, stepsFor } from "./segment";
 import type { MethodDef, Solve } from "./types";
 
 export interface Entry { name: string; alg: string }
-export interface CaseInfo { name: string; algs: string[] }
+export interface CaseInfo {
+  name: string;
+  algs: string[]; // every reference alg of the case
+  best: { alg: string; htm: number }; // shortest reference alg for this position, with the U turns it needs before and after
+}
 
 const AUF = ["", "U", "U2", "U'"];
 
-/** The case whose alg solves the corners of `state`, allowing a U turn before and after it. Null if none does. */
-export function identifyCase(state: KPattern, ref: KPattern, solved: KPattern, entries: Entry[]): CaseInfo | null {
-  const corners = resolve(solved, [{ orbit: "CORNERS" }]);
-  for (const { name, alg } of entries) {
-    for (const a of AUF) for (const b of AUF) {
-      if (holds(ref, state.applyAlg(`${a} ${alg} ${b}`), corners)) return { name, algs: entries.filter((e) => e.name === name).map((e) => e.alg) };
-    }
+// Half turns count once; whole-cube rotations are free.
+const moveCount = (alg: string) => alg.split(/\s+/).filter((m) => m && !/^[xyz]/.test(m)).length;
+
+/**
+ * The case whose alg finishes `state` (corners only, or the whole cube), allowing a U turn before and after it.
+ * Null if no alg does, e.g. when the position is already solved.
+ */
+export function identifyCase(state: KPattern, ref: KPattern, solved: KPattern, entries: Entry[], solves: "corners" | "all" = "corners"): CaseInfo | null {
+  const goal = resolve(solved, solves === "all" ? [{ orbit: "EDGES" }, { orbit: "CORNERS" }] : [{ orbit: "CORNERS" }]);
+  const fits = (alg: string, a: string, b: string) => holds(ref, state.applyAlg(`${a} ${alg} ${b}`), goal);
+  const first = entries.find((e) => AUF.some((a) => AUF.some((b) => fits(e.alg, a, b))));
+  if (!first) return null;
+
+  const same = entries.filter((e) => e.name === first.name);
+  let best: CaseInfo["best"] | null = null;
+  for (const { alg } of same) for (const a of AUF) for (const b of AUF) {
+    if (!fits(alg, a, b)) continue;
+    const htm = moveCount(alg) + (a ? 1 : 0) + (b ? 1 : 0);
+    if (!best || htm < best.htm) best = { alg: [a, alg, b].filter(Boolean).join(" "), htm };
   }
-  return null;
+  return { name: first.name, algs: same.map((e) => e.alg), best: best! };
 }
 
 const sets = new Map<string, Promise<Entry[]>>();
@@ -31,8 +47,8 @@ export async function findCases(solve: Solve, def: MethodDef, loadSet = load): P
   const out: (CaseInfo | null)[] = [];
   let from = 0;
   for (const p of solve.phases) {
-    const set = steps[p.group ?? -1]?.algs;
-    out.push(set && p.moves ? identifyCase(states[from], ref, solved, await loadSet(set)) : null);
+    const algs = steps[p.group ?? -1]?.algs;
+    out.push(algs && p.moves ? identifyCase(states[from], ref, solved, await loadSet(algs.set), algs.solves) : null);
     from += p.moves;
   }
   return out;

@@ -1,2 +1,52 @@
-# one alg per line: name: moves
-T-perm: R U R' U' R' F R2 U' R' U' R U R' F'
+# PLL (permutation of the last layer, last layer already oriented). One alg per line: name: moves. A case with several algs repeats its name.
+# Source: Tao Yu's Alg-Trainer (https://github.com/tao-yu/Alg-Trainer, js/alg_list.js, PLL), MIT License, Copyright (c) 2017-2021 Tao Yu. See NOTICE.txt.
+# Only algs that return the cube to its starting orientation are kept. Every alg is checked by the test suite.
+Ua: U2 R2 U' R' U' R U R U R U' R
+Ua: R U' R U R U R U' R' U' R2
+Ua: M2 U M U2 M' U M2
+Ua: U2 M2 U M' U2 M U M2
+Ua: U2 R U R' U R' U' R2 U' R' U R' U R
+Ua: U' R2 U' S' U2 S U' R2
+Ub: R' U R' U' R' U' R' U R U R2
+Ub: U2 M2 U' M U2 M' U' M2
+Ub: M2 U' M' U2 M U' M2
+H: M2 U' M2 U2 M2 U' M2
+H: M2 U M2 U2 M2 U M2
+Z: M' U' M2 U' M2 U' M' U2 M2
+Z: U M' U M2 U M2 U M' U2 M2
+Z: U M2 U' M2 U' M' U2 M2 U2 M'
+Z: M2 U M2 U M' U2 M2 U2 M'
+Aa: l' U R' D2 R U' R' D2 R2 x'
+Aa: U x' R2 D2 R' U' R D2 R' U R' x
+Ab: x R2 D2 R U R' D2 R U' R x'
+Ab: U x' R U' R D2 R' U R D2 R2 x
+E: x' R U' R' D R U R' D' R U R' D R U' R' D' x
+Ga: R2 U R' U R' U' R U' R2 D U' R' U R D'
+Gb: U F' U' F R2 u R' U R U' R u' R2
+Gb: R' U' R U D' R2 U R' U R U' R U' R2 D
+Gc: U2 R2 F2 R U2 R U2 R' F R U R' U' R' F R2
+Gc: R2 U' R U' R U R' U R2 D' U R U' R' D
+Gd: R U R' U' D R2 U' R U' R' U R' U R2 D'
+Ra: R U R' F' R U2 R' U2 R' F R U R U2 R'
+Ra: R U' R' U' R U R D R' U' R D' R' U2 R'
+Ra: U' L U2 L' U2 L F' L' U' L U L F L2
+Rb: R' U2 R U2 R' F R U R' U' R' F' R2
+Rb: R' U2 R' D' R U' R' D R U R U' R' U' R
+Ja: R' U L' U2 R U' R' U2 R L
+Ja: U x R2 F R F' R U2 r' U r U2 x'
+Ja: U' L' U' L F L' U' L U L F' L2 U L
+Jb: R U R' F' R U R' U' R' F R2 U' R' U'
+Na: R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'
+Na: z D R' U R2 D' R U' D R' U R2 D' R U' z'
+Na: z U R' D R2 U' R D' U R' D R2 U' R D' z'
+Nb: z D' R U' R2 D R' U D' R U' R2 D R' U z'
+Nb: R' U R U' R' F' U' F R U R' F R' F' R U' R
+Nb: R' U R U' R' F' U' F R U R' U' R U' f R f'
+Nb: z U' R D' R2 U R' D U' R D' R2 U R' D z'
+Y: F R U' R' U' R U R' F' R U R' U' R' F R F'
+Y: F R' F R2 U' R' U' R U R' F' R U R' U' F'
+F: R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R
+T: R U R' U' R' F R2 U' R' U' R U R' F'
+V: z D' R2 D R2 U R' D' R U' R U R' D R U' z'
+V: R' U R U' x' U R U2 R' U' R U' R' U2 R U R' U' x
+V: R' U R' U' R D' R' D R' U D' R2 U' R2 D R2
