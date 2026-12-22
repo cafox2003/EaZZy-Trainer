@@ -49,6 +49,7 @@ function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
 
 export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?: MethodDef; history: Solve[]; storage: Storage }) {
   const [tab, setTab] = useState<"overview" | "recon">("recon");
+  const [step, setStep] = useState<number | null>(null); // phase shown on the cube, null = whole solve
   const [open, setOpen] = useState<number | null>(null); // phase whose insight is expanded
   const [recs, setRecs] = useState<(PairRec | null)[] | null | undefined>(undefined); // undefined = still working
   const [cases, setCases] = useState<(CaseInfo | null)[] | null>(null);
@@ -59,6 +60,7 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
     analyse(solve, def).then((a) => { if (live) { setCases(a.cases); setRecs(def.f2lMoves && solve.phases ? a.recs : null); } });
     return () => { live = false; };
   }, [tab, solve, def]);
+  useEffect(() => setStep(null), [solve.at]);
   const phases = solve.phases;
   const dur = phases ? durations(phases) : [];
   const same = history.filter((h) => h.phases?.length === phases?.length);
@@ -69,7 +71,8 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
   };
   const avgTotal = history.reduce((a, h) => a + h.time, 0) / history.length;
   let from = 0;
-  const parts = (phases ?? []).map((p) => solve.moves.slice(from, (from += p.moves)));
+  const starts: number[] = [];
+  const parts = (phases ?? []).map((p) => { starts.push(from); return solve.moves.slice(from, (from += p.moves)); });
 
   return (
     <Section id="analysis" title={`Solve analysis · ${formatTime(solve.time)} · ${new Date(solve.at).toLocaleString()}`} storage={storage}>
@@ -116,14 +119,17 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
       {tab === "recon" && (
         <div className="two">
           <div>
-            <p className="mono">Scramble: {solve.scramble}{solve.orientation && ` · held ${solve.orientation}`}</p>
+            <p className="mono">Scramble: {solve.scramble}</p>
+            {solve.orientation && (
+              <div className="phase"><div className="pname"><span className="dot c5" /> <b>Inspection</b>: <span className="mono">{solve.orientation}</span></div></div>
+            )}
             {phases ? phases.map((p, i) => {
               const rec = recs?.[i];
               const kase = cases?.[i];
               const userHtm = coalesceMoves(parts[i].map((m) => m.move)).length; // graded without redundant turns
               const text = notation(parts[i]);
               return (
-                <div key={p.name} className="phase">
+                <div key={p.name} className={`phase pick${step === i ? " picked" : ""}`} onClick={() => setStep(step === i ? null : i)} title="Show this step on the cube">
                   <div className="pname">
                     <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b>{(p.pair ?? kase?.name) && ` · ${p.pair ?? kase?.name}`}
                     {p.moves > 0 && <span className="muted"> {p.moves} · {formatTime(dur[i])}</span>}
@@ -146,7 +152,10 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
             }) : <div className="mono">{notation(solve.moves)}</div>}
             {recs === undefined && def?.f2lMoves && <p className="muted">Finding shorter F2L solutions…</p>}
           </div>
-          <Replay solve={solve} />
+          <div>
+            <Replay solve={solve} range={step === null || !phases ? undefined : [starts[step], starts[step] + phases[step].moves]} />
+            {step !== null && <p className="muted">Showing {phases![step].name}. <button onClick={() => setStep(null)}>Whole solve</button></p>}
+          </div>
         </div>
       )}
     </Section>

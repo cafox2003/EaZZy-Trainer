@@ -1,5 +1,6 @@
 import type { KPattern } from "cubing/kpuzzle";
 import { loadAlgs } from "./data";
+import { moveCount } from "./moves";
 import { holds, replay, resolve, stepsFor } from "./segment";
 import type { Cond, MethodDef, Solve } from "./types";
 
@@ -13,7 +14,6 @@ export interface CaseInfo {
 const AUF = ["", "U", "U2", "U'"];
 
 // Half turns count once; whole-cube rotations are free.
-const moveCount = (alg: string) => alg.split(/\s+/).filter((m) => m && !/^[xyz]/.test(m)).length;
 
 /**
  * The case whose alg finishes `state` (corners only, or the whole cube, or just the last layer's orientation), allowing a U turn before and after it.

@@ -24,6 +24,7 @@ export interface TrainerSettings {
   reps: number; // times in a row each case is drilled
   randomAuf: boolean; // alg cases start with a random U turn so the case is recognised, not memorised
   order: "weakest" | "random" | "added";
+  showAlg: boolean; // the alg is on screen during a rep (a rep with it showing does not count towards learned)
 }
 
 export interface TrainerState { items: Item[]; dismissed: string[]; settings: TrainerSettings }
@@ -31,7 +32,7 @@ export interface TrainerState { items: Item[]; dismissed: string[]; settings: Tr
 export const defaultTrainer = (): TrainerState => ({
   items: [],
   dismissed: [],
-  settings: { autoAdd: "inaccurate", algs: true, f2l: true, reps: 3, randomAuf: true, order: "weakest" },
+  settings: { autoAdd: "inaccurate", algs: true, f2l: true, reps: 3, randomAuf: true, order: "weakest", showAlg: true },
 });
 
 const KEEP_ATTEMPTS = 20;

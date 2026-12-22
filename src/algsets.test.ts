@@ -1,3 +1,4 @@
+import { moveCount } from "./moves";
 import { expect, test } from "vitest";
 import { Alg } from "cubing/alg";
 import { cube3x3x3 } from "cubing/puzzles";
@@ -75,7 +76,7 @@ for (const [set, { entries, cases, solves }] of Object.entries(SETS)) {
       for (const pre of AUF) {
         const found = identifyCase(solved.applyAlg(`${pre} ${new Alg(alg).invert()}`), solved, solved, entries, solves);
         expect(found?.name, `${name}: ${alg} after ${pre || "no AUF"}`).toBe(name);
-        expect(found!.best.htm).toBeLessThanOrEqual(alg.split(" ").filter((m) => !/^[xyz]/.test(m)).length + (pre ? 1 : 0));
+        expect(found!.best.htm).toBeLessThanOrEqual(moveCount(alg) + (pre ? 1 : 0));
       }
     }
     expect(identifyCase(solved.applyAlg("U"), solved, solved, entries, solves)).toBeNull(); // nothing to solve

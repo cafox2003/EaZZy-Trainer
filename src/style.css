@@ -41,3 +41,5 @@ button.x { padding:.1rem .45rem; color:var(--muted); }
 .cases { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:.75rem; } .case { display:flex; gap:.75rem; align-items:center; background:#222633; border-radius:8px; padding:.5rem; } .case .mono { font-size:.8rem; color:var(--muted); overflow-wrap:anywhere; }
 .drill { display:grid; grid-template-columns:minmax(200px, 280px) 1fr; gap:1rem; margin-bottom:1rem; align-items:start; }
 @media (max-width:640px) { .drill { grid-template-columns:1fr; } }
+.phase.pick { cursor:pointer; } .phase.pick:hover, .phase.picked { background:#262a36; }
+button.danger { margin-left:auto; color:var(--warn); border-color:currentColor; align-self:center; }

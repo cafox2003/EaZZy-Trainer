@@ -8,6 +8,7 @@ import { Section } from "./Section";
 import { AlgReference } from "./AlgReference";
 import { useSession, type Tap } from "./session";
 import { Timer } from "./Timer";
+import { Scramble } from "./Scramble";
 import { Trainer } from "./Trainer";
 import { useTrainer } from "./trainerStore";
 import { analyse } from "./analysis";
@@ -22,22 +23,6 @@ const ORIENTATIONS = [
   "", "x", "x'", "x2", "y", "y'", "y2",
   ...["x", "x'", "x2"].flatMap((x) => ["y", "y'", "y2"].map((y) => rotationString(x, y))),
 ];
-
-function Scramble({ text, phase, idx, undo }: { text: string; phase: string; idx: number; undo: string[] }) {
-  if (phase === "scrambling" && undo.length)
-    return <div className="scramble wrong">Wrong move. Undo with: <b>{undo.join(" ")}</b></div>;
-  const { tokens, ends } = parseScramble(text);
-  const done = phase === "scrambling" ? idx : Infinity;
-  return (
-    <div className="scramble">
-      {tokens.map((t, i) => {
-        const start = i ? ends[i - 1] : 0;
-        const cls = done >= ends[i] ? "done" : done > start ? "part" : done === start ? "next" : "";
-        return <span key={i} className={cls}>{t} </span>;
-      })}
-    </div>
-  );
-}
 
 const STATUS = {
   scrambling: "Apply the scramble on your cube",
@@ -95,10 +80,17 @@ export function App({ storage }: { storage: Storage }) {
     setSelected(null);
   };
 
+  const clearAll = () => {
+    if (!window.confirm(`Delete all ${solves.length} solves? This cannot be undone.`)) return;
+    storage.clearSolves();
+    setSolves([]);
+    setSelected(null);
+  };
+
   return (
     <main>
       <header>
-        <h1>Cube Trainer</h1>
+        <h1>EaZZyTrainer</h1>
         <div className="row">
           {s.cube ? (
             <>
@@ -160,6 +152,7 @@ export function App({ storage }: { storage: Storage }) {
           <div><b>{formatTime(ao(times, 5))}</b><span>ao5</span></div>
           <div><b>{formatTime(ao(times, 12))}</b><span>ao12</span></div>
           <div><b>{solves.length}</b><span>solves</span></div>
+          <button className="danger" disabled={!solves.length} onClick={clearAll}>Clear all solves</button>
         </div>
         <div className="scroll">
           <table>

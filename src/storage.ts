@@ -5,6 +5,7 @@ export interface Storage {
   loadSolves(): Promise<Solve[]>;
   saveSolve(s: Solve): Promise<void>;
   deleteSolve(at: number): Promise<void>;
+  clearSolves(): Promise<void>;
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
 }
@@ -22,6 +23,9 @@ export const localStorageBackend: Storage = {
   async deleteSolve(at) {
     const all = await this.loadSolves();
     localStorage.setItem(SOLVES, JSON.stringify(all.filter((s) => s.at !== at)));
+  },
+  async clearSolves() {
+    localStorage.removeItem(SOLVES);
   },
   getSetting: (k) => localStorage.getItem(`setting:${k}`),
   setSetting: (k, v) => localStorage.setItem(`setting:${k}`, v),

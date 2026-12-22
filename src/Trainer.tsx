@@ -3,6 +3,8 @@ import type { KPattern } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 import { Alg } from "cubing/alg";
 import { CaseDiagram } from "./AlgReference";
+import { Scramble } from "./Scramble";
+import { Tracker, parseScramble } from "./scramble";
 import { LABEL } from "./grades";
 import { coalesceMoves } from "./moves";
 import { remapMove } from "./orientation";
@@ -26,12 +28,12 @@ interface Result { time: number; htm: number; grade: Grade; peeked: boolean }
 type Stage = "ready" | "running" | "done" | "demo";
 
 // Working fields for the rep in progress; the cube's move handler is registered once, so it reads these through a ref.
-interface Run { drill: Drill | null; item: Item | null; stage: Stage; pattern: KPattern | null; moves: string[]; t0: number; peeked: boolean }
+interface Run { tracker: Tracker | null; drill: Drill | null; item: Item | null; stage: Stage; pattern: KPattern | null; moves: string[]; t0: number; peeked: boolean }
 
 export function Trainer({ storage, state, update, rotation, tap, connected }: TrainerHandle & { storage: Storage; rotation: string; tap: Tap; connected: boolean }) {
   const { items, settings } = state;
   const viz = useRef<VizApi | null>(null);
-  const run = useRef<Run>({ drill: null, item: null, stage: "ready", pattern: null, moves: [], t0: 0, peeked: false });
+  const run = useRef<Run>({ tracker: null, drill: null, item: null, stage: "ready", pattern: null, moves: [], t0: 0, peeked: false });
   const solved = useRef<KPattern | null>(null);
   const timers = useRef<number[]>([]);
   const [drill, setDrill] = useState<Drill | null>(null);
@@ -40,11 +42,12 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
   const [stage, setStageState] = useState<Stage>("ready");
   const [startedAt, setStartedAt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
-  const [showAlg, setShowAlg] = useState(false);
+  const [track, setTrack] = useState({ idx: 0, undo: [] as string[] });
   const [paused, setPaused] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  const showAlg = settings.showAlg;
   const item = items.find((i) => i.id === itemId) ?? null;
 
   const setStage = (s: Stage) => { run.current.stage = s; setStageState(s); };
@@ -54,9 +57,10 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
     clearTimers();
     solved.current ??= (await cube3x3x3.kpuzzle()).defaultPattern();
     const d = buildDrill(solved.current, it, rotation, settings.randomAuf);
-    Object.assign(run.current, { drill: d, item: it, pattern: d.start, moves: [], peeked: false });
+    Object.assign(run.current, { drill: d, item: it, pattern: d.start, moves: [], peeked: settings.showAlg, tracker: new Tracker(parseScramble(d.solution).steps) });
+    setTrack({ idx: 0, undo: [] });
     setStage("ready");
-    setDrill(d); setItemId(it.id); setRep(nextRep); setResult(null); setShowAlg(false);
+    setDrill(d); setItemId(it.id); setRep(nextRep); setResult(null);
   };
   const stop = () => { clearTimers(); tap.current = null; run.current.drill = null; setDrill(null); setItemId(null); setPaused(false); };
   const next = (current?: string) => { const n = pickNext(stateRef.current, current); n ? start(n, 1) : stop(); };
@@ -87,6 +91,8 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
       r.pattern = r.pattern.applyMove(move);
       r.moves.push(move);
       viz.current?.move(move);
+      r.tracker!.move(move);
+      setTrack({ idx: r.tracker!.idx, undo: r.tracker!.undo() });
       if (holds(r.drill.ref, r.pattern, r.drill.goal)) finish(ts - r.t0);
       return true;
     };
@@ -106,7 +112,6 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
     if (!r.drill) return;
     clearTimers();
     r.peeked = true;
-    setShowAlg(true);
     setStage("demo");
     viz.current?.setup(r.drill.view);
     const moves = Array.from(new Alg(r.drill.solution).experimentalLeafMoves(), (m) => m.toString());
@@ -114,10 +119,11 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
     timers.current.push(window.setTimeout(() => {
       viz.current?.setup(r.drill!.view);
       r.pattern = r.drill!.start; r.moves = [];
+      r.tracker = new Tracker(parseScramble(r.drill!.solution).steps); setTrack({ idx: 0, undo: [] });
       setStage("ready");
     }, (moves.length + 2) * DEMO_STEP_MS));
   };
-  const retry = () => { clearTimers(); const r = run.current; r.pattern = r.drill!.start; r.moves = []; viz.current?.setup(r.drill!.view); setResult(null); setStage("ready"); };
+  const retry = () => { clearTimers(); const r = run.current; r.pattern = r.drill!.start; r.moves = []; r.tracker = new Tracker(parseScramble(r.drill!.solution).steps); setTrack({ idx: 0, undo: [] }); r.peeked = settings.showAlg; viz.current?.setup(r.drill!.view); setResult(null); setStage("ready"); };
   const set = (patch: Partial<TrainerSettings>) => update((t) => ({ ...t, settings: { ...t.settings, ...patch } }));
   const remove = (id: string) => { if (id === itemId) stop(); update((t) => removeItem(t, id)); };
 
@@ -157,14 +163,19 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
             {result && (
               <p className="status">
                 <button className={`badge ${result.grade}`}>{LABEL[result.grade]}</button> {formatTime(result.time)} · {result.htm} moves (suggested {drill.expected})
-                {result.peeked && <span className="muted"> · peeked, so it won't count as learned</span>}
+                {result.peeked && <span className="muted"> · alg was visible, so it won't count as learned</span>}
               </p>
             )}
-            {showAlg && <div className="mono">{item.kind === "alg" ? <>{item.algs.map((a) => <div key={a}>{a}</div>)}<div className="muted">this rep: {drill.solution}</div></> : drill.solution}</div>}
+            {showAlg && (
+              <div className="mono" style={{ fontSize: "1.2rem" }}>
+                <Scramble text={drill.solution} phase="scrambling" idx={stage === "done" ? Infinity : track.idx} undo={track.undo} />
+                {item.kind === "alg" && item.algs.length > 1 && <div className="muted">Other algs: {item.algs.filter((a) => a !== drill.solution).join(" · ")}</div>}
+              </div>
+            )}
             {item.kind === "alg" && showAlg && <CaseDiagram alg={item.algs[0]} edges={item.solves === "all" ? "full" : item.solves === "orientation" ? "top" : "oriented"} />}
             <div className="row" style={{ marginTop: ".5rem" }}>
               <button onClick={demo} disabled={stage === "demo"}>Show me</button>
-              <button onClick={() => { run.current.peeked = true; setShowAlg((v) => !v); }}>{showAlg ? "Hide alg" : "Show alg"}</button>
+              <button onClick={() => { const v = !showAlg; set({ showAlg: v }); if (v) run.current.peeked = true; }}>{showAlg ? "Hide alg" : "Show alg"}</button>
               <button onClick={retry}>Repeat</button>
               <button onClick={() => (rep < settings.reps ? start(item, rep + 1) : next(item.id))}>Skip</button>
               <button onClick={() => next(item.id)}>Next case</button>
