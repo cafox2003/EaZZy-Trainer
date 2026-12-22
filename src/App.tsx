@@ -11,7 +11,7 @@ import { Scramble } from "./Scramble";
 import { Trainer } from "./Trainer";
 import { useTrainer } from "./trainerStore";
 import { analyse } from "./analysis";
-import { addItems, suggestItems } from "./trainer";
+import { addItems, minePhases, recordMine, suggestItems } from "./trainer";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
 import type { Storage } from "./storage";
@@ -46,7 +46,20 @@ export function App({ storage }: { storage: Storage }) {
   const [tab, setTab] = useState<Tab>("solve");
   const [theme, setTheme] = useState<"dark" | "light">(() => (storage.getSetting("theme") as "dark" | "light" | null) ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  // 1-4 switch tabs, N skips the scramble, T flips the theme; ignored while typing in a field or holding a modifier
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, select, textarea")) return;
+      const i = Number(e.key) - 1;
+      if (i >= 0 && i < TABS.length) setTab(TABS[i][0]);
+      else if (e.key === "n") keys.current.newScramble();
+      else if (e.key === "t") keys.current.flipTheme();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
   const flipTheme = () => { const t = theme === "dark" ? "light" : "dark"; storage.setSetting("theme", t); setTheme(t); };
+  const keys = useRef({ newScramble: () => {}, flipTheme: () => {} });
   const [selected, setSelected] = useState<number | null>(null); // `at` of the solve being inspected; null = latest
   const viz = useRef<VizApi | null>(null);
   const tap: Tap = useRef(null);
@@ -74,9 +87,11 @@ export function App({ storage }: { storage: Storage }) {
       setSolves((all) => [...all, done]);
       setSelected(null);
       // blunders and inaccuracies go straight into the trainer
-      if (def && phases) analyse(done, def).then((a) => updateTrainer((t) => addItems(t, suggestItems(done, steps, a, t.settings))));
+      if (def && phases) analyse(done, def).then((a) => updateTrainer((t) => recordMine(addItems(t, suggestItems(done, steps, a, t.settings)), minePhases(done, steps, a))));
     });
   }, tap);
+
+  keys.current = { newScramble: s.newScramble, flipTheme };
 
   const pick = (key: string, set: (v: string) => void) => (e: { target: { value: string } }) => {
     storage.setSetting(key, e.target.value);
@@ -103,8 +118,8 @@ export function App({ storage }: { storage: Storage }) {
       <header className="topbar">
         <h1>EaZZyTrainer</h1>
         <nav className="nav" aria-label="Sections">
-          {TABS.map(([id, name]) => (
-            <button key={id} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{name}</button>
+          {TABS.map(([id, name], i) => (
+            <button key={id} title={`${name} (${i + 1})`} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{name}</button>
           ))}
         </nav>
         <div className="grow" />
@@ -141,7 +156,7 @@ export function App({ storage }: { storage: Storage }) {
                 <thead><tr><th /><th>Time</th><th>Moves</th><th>TPS</th></tr></thead>
                 <tbody>
                   {[...solves].reverse().map((x) => (
-                    <tr key={x.at} className={x.at === shown?.at ? "picked pick" : "pick"} title="Analyse this solve" onClick={() => { setSelected(x.at); setTab("analysis"); }}>
+                    <tr key={x.at} className={x.at === shown?.at ? "picked pick" : "pick"} title="Analyse this solve" tabIndex={0} onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(x.at), setTab("analysis"))} onClick={() => { setSelected(x.at); setTab("analysis"); }}>
                       <td>
                         <button className="x" aria-label="Delete this solve" title="Delete this solve" onClick={(e) => { e.stopPropagation(); window.confirm(`Delete ${formatTime(x.time)}?`) && remove(x.at); }}>✕</button>
                       </td>
@@ -160,7 +175,7 @@ export function App({ storage }: { storage: Storage }) {
           <div className="card">
             <div className="scrambler">
               {s.scramble ? <Scramble text={s.scramble} phase={s.phase} idx={s.track.idx} undo={s.track.undo} /> : <div className="scramble">Generating scramble…</div>}
-              <button className="icon" onClick={s.newScramble} aria-label="Next scramble" title="Skip to a new scramble"><Icon d={REFRESH} /></button>
+              <button className="icon" onClick={s.newScramble} aria-label="Next scramble" title="Skip to a new scramble (N)"><Icon d={REFRESH} /></button>
             </div>
           </div>
           <div className="card">

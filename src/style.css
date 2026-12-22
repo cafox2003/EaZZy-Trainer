@@ -71,11 +71,11 @@ table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
 .badge { padding:.15rem .6rem; border-radius:999px; font-size:.8rem; font-weight:600; border:1px solid currentColor; background:transparent; min-height:0; }
 .badge.brilliant { color:var(--brilliant); } .badge.good { color:var(--good); } .badge.inaccurate { color:var(--inaccurate); } .badge.blunder { color:var(--blunder); } .badge.case { color:var(--muted); }
 
-/* algorithm reference: one wide card per case, so the algs sit on one line */
-.cases { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 720px), 1fr)); gap:.75rem; }
-.case { display:grid; grid-template-columns:110px 1fr auto; gap:1rem; align-items:center; background:var(--raised); border-radius:8px; padding:.6rem .75rem; }
-.case .algs { display:grid; gap:.15rem; min-width:0; } .case .mono { font-size:.85rem; color:var(--muted); white-space:nowrap; overflow-x:auto; }
-@media (max-width:560px) { .case { grid-template-columns:110px 1fr; } .case > :last-child { grid-column:1 / -1; } }
+/* algorithm reference: three cards across where there is room; long algs wrap inside their card */
+.cases { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.75rem; } @media (max-width:1100px){ .cases { grid-template-columns:repeat(2, minmax(0, 1fr)); } } @media (max-width:700px){ .cases { grid-template-columns:1fr; } }
+.case { display:grid; grid-template-columns:110px minmax(0, 1fr); gap:.75rem; align-items:center; background:var(--raised); border-radius:8px; padding:.6rem .75rem; }
+.case .algs { display:grid; gap:.15rem; justify-items:start; } .case .mono { font-size:.85rem; color:var(--muted); overflow-wrap:anywhere; }
+.case .mine { color:var(--text); } .case .mine span { color:var(--accent); font-size:.75rem; }
 
 .drill { display:grid; grid-template-columns:minmax(200px, 320px) 1fr; gap:1.5rem; margin-bottom:1rem; align-items:start; }
 @media (max-width:700px) { .drill { grid-template-columns:1fr; } }

@@ -129,7 +129,7 @@ export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodD
               const userHtm = coalesceMoves(parts[i].map((m) => m.move)).length; // graded without redundant turns
               const text = notation(parts[i]);
               return (
-                <div key={p.name} className={`phase pick${step === i ? " picked" : ""}`} onClick={() => setStep(step === i ? null : i)} title="Show this step on the cube">
+                <div key={p.name} className={`phase pick${step === i ? " picked" : ""}`} onClick={() => setStep(step === i ? null : i)} title="Show this step on the cube" tabIndex={0} onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setStep(step === i ? null : i))}>
                   <div className="pname">
                     <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b>{(p.pair ?? kase?.name) && ` · ${p.pair ?? kase?.name}`}
                     {p.moves > 0 && <span className="muted"> {p.moves} · {formatTime(dur[i])}</span>}

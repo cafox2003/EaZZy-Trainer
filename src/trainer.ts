@@ -1,7 +1,7 @@
 import { Alg } from "cubing/alg";
 import type { KPattern } from "cubing/kpuzzle";
 import type { Analysis } from "./analysis";
-import { coalesceMoves, isFaceAlg, moveCount } from "./moves";
+import { coalesceMoves, compressMoves, isFaceAlg, moveCount } from "./moves";
 import { grade, type F2LCase, type Grade } from "./recommend";
 import { resolve, type Resolved } from "./segment";
 import type { Solve, Step } from "./types";
@@ -27,11 +27,15 @@ export interface TrainerSettings {
   showAlg: boolean; // the alg is on screen during a rep (a rep with it showing does not count towards learned)
 }
 
-export interface TrainerState { items: Item[]; dismissed: string[]; settings: TrainerSettings }
+/** Algs the user has actually done for a case (id `set:name`), and how many times. */
+export type Mine = Record<string, { alg: string; n: number }[]>;
+
+export interface TrainerState { items: Item[]; dismissed: string[]; settings: TrainerSettings; mine: Mine }
 
 export const defaultTrainer = (): TrainerState => ({
   items: [],
   dismissed: [],
+  mine: {},
   settings: { autoAdd: "inaccurate", algs: true, f2l: true, reps: 3, randomAuf: true, order: "weakest", showAlg: true },
 });
 
@@ -61,6 +65,41 @@ export function suggestItems(solve: Solve, steps: Step[], a: Analysis, s: Traine
     }
   });
   return out;
+}
+
+const AUF_TURN = /^U[2']?$/;
+
+/**
+ * The user's own alg for each alg-set case in this solve: their moves with the U turns around it taken off.
+ * Only clean enough solves count (not a blunder), and a repeat of a known alg or a reference alg is no news.
+ */
+export function minePhases(solve: Solve, steps: Step[], a: Analysis): { id: string; alg: string }[] {
+  if (!solve.phases) return [];
+  const out: { id: string; alg: string }[] = [];
+  let from = 0;
+  solve.phases.forEach((p, i) => {
+    const mine = solve.moves.slice(from, (from += p.moves)).map((m) => m.move);
+    const kase = a.cases?.[i], set = steps[p.group ?? -1]?.algs?.set;
+    if (!kase || !set || grade(coalesceMoves(mine).length, kase.best.htm) === "blunder") return;
+    const turns = compressMoves(coalesceMoves(mine));
+    while (turns.length && AUF_TURN.test(turns[0])) turns.shift();
+    while (turns.length && AUF_TURN.test(turns[turns.length - 1])) turns.pop();
+    const alg = turns.join(" ");
+    if (alg && !kase.algs.includes(alg)) out.push({ id: `${set}:${kase.name}`, alg });
+  });
+  return out;
+}
+
+export function recordMine(state: TrainerState, found: { id: string; alg: string }[]): TrainerState {
+  if (!found.length) return state;
+  const mine = { ...state.mine };
+  for (const { id, alg } of found) {
+    const list = (mine[id] ?? []).map((e) => ({ ...e }));
+    const hit = list.find((e) => e.alg === alg);
+    if (hit) hit.n++; else list.push({ alg, n: 1 });
+    mine[id] = list;
+  }
+  return { ...state, mine };
 }
 
 export function algItem(set: string, name: string, algs: string[], solves: AlgSolves = SET_GOAL[set], source: Item["source"] = "manual"): AlgItem {

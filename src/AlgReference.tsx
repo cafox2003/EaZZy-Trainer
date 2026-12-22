@@ -74,10 +74,11 @@ export function AlgReference({ trainer }: { trainer: TrainerHandle }) {
             <div className="algs">
               <b>{c.name}</b>
               {c.algs.map((a) => <div key={a} className="mono">{a}</div>)}
+              {(trainer.state.mine[`${set}:${c.name}`] ?? []).map((m) => <div key={m.alg} className="mono mine" title="Your own alg, picked up from your solves">{m.alg} <span>you ×{m.n}</span></div>)}
+              {trainer.state.items.some((i) => i.id === `${set}:${c.name}`)
+                ? <span className="muted">In trainer</span>
+                : <button onClick={() => trainer.update((t) => addItems({ ...t, dismissed: t.dismissed.filter((d) => d !== `${set}:${c.name}`) }, [algItem(set, c.name, c.algs, SET_GOAL[set])]))}>+ Train</button>}
             </div>
-            {trainer.state.items.some((i) => i.id === `${set}:${c.name}`)
-              ? <span className="muted">In trainer</span>
-              : <button onClick={() => trainer.update((t) => addItems({ ...t, dismissed: t.dismissed.filter((d) => d !== `${set}:${c.name}`) }, [algItem(set, c.name, c.algs, SET_GOAL[set])]))}>+ Train</button>}
           </div>
         ))}
       </div>

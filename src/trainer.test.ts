@@ -10,7 +10,7 @@ import { isFaceAlg } from "./moves";
 import { recommend } from "./recommend";
 import { holds, segment, stepsFor } from "./segment";
 import {
-  addItems, algItem, buildDrill, defaultTrainer, isLearned, pickNext, recordAttempt, removeItem, restoreDismissed, suggestItems, weakness,
+  addItems, algItem, buildDrill, minePhases, recordMine, defaultTrainer, isLearned, pickNext, recordAttempt, removeItem, restoreDismissed, suggestItems, weakness,
   type Attempt, type F2LItem, type Item, type TrainerSettings,
 } from "./trainer";
 import type { MethodDef, Solve, Step } from "./types";
@@ -124,4 +124,17 @@ test("an F2L position from a real solve can be set up and solved on the virtual 
   }
   expect(c.key).toMatch(/^f2l:/);
   expect(new Alg(c.setup).invert().toString()).toBe(new Alg(c.solution).toString());
+});
+
+test("your own alg is picked up from a solve, without the U turns around it, and counted on repeats", () => {
+  const { solve, steps, analysis } = mockSolve("good", 11);
+  const mine = (alg: string) => {
+    const moves = alg.split(" ").map((move, i) => ({ move, t: i }));
+    return minePhases({ ...solve, moves, phases: [{ ...solve.phases![0], moves: 0 }, { ...solve.phases![1], moves: moves.length }] }, steps, analysis);
+  };
+  expect(mine("U R U2 R' U'")).toEqual([{ id: "coll:Pi 2", alg: "R U2 R'" }]);
+  expect(mine("R U R'")).toEqual([]); // that is the reference alg
+  let s = recordMine(defaultTrainer(), mine("U R U2 R'"));
+  s = recordMine(s, mine("R U2 R' U"));
+  expect(s.mine["coll:Pi 2"]).toEqual([{ alg: "R U2 R'", n: 2 }]);
 });
