@@ -9,6 +9,7 @@ import type { Storage } from "./storage";
 import type { Entry } from "./cases";
 
 const SETS = [
+  { id: "oll", name: "OLL", edges: "top" },
   { id: "coll", name: "COLL", edges: "oriented" },
   { id: "pll", name: "PLL", edges: "full" },
   { id: "epll", name: "EPLL", edges: "full" },
@@ -29,7 +30,7 @@ function recolor(svg: SVGElement) {
 }
 
 // Top view of the case the first alg solves, yellow on top (x2), showing only the last layer.
-function CaseDiagram({ alg, edges }: { alg: string; edges: "oriented" | "full" }) {
+function CaseDiagram({ alg, edges }: { alg: string; edges: "oriented" | "full" | "top" }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let wrapper: HTMLElement | undefined;

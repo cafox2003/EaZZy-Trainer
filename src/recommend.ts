@@ -20,6 +20,7 @@ const FACES = "UDLRFB";
 const AXIS = [0, 0, 1, 1, 2, 2];
 const MAX_DEPTH = 10;
 const BUDGET = 2_000_000; // search nodes per query, so a hard case cannot freeze the page
+const BUDGET_ALL_FACES = 1_000_000; // with all six faces (18 moves) a node costs the same but the tree is wider: about 0.8 s at most; the hardest of ~900 CFOP pairs tried needed 0.73M
 
 // Piece state = position * orientations + orientation. Edges and corners both have 24 states.
 const ORBITS = { EDGES: 2, CORNERS: 3 } as const;
@@ -80,6 +81,7 @@ function shortest(solved: KPattern, ref: KPattern, start: KPattern, tr: Tracked,
   const C = Array.from({ length: MAX_DEPTH + 1 }, () => new Int16Array(nc));
   E[0].set(e.state); C[0].set(c.state);
   const path: Mv[] = [];
+  const budget = moves.length > 12 ? BUDGET_ALL_FACES : BUDGET;
   let nodes = 0, over = false;
 
   const dfs = (g: number, limit: number, lastFace: number): boolean => {
@@ -89,7 +91,7 @@ function shortest(solved: KPattern, ref: KPattern, start: KPattern, tr: Tracked,
     for (let i = 0; i < nc; i++) h = Math.max(h, dC[i][cs[i]]);
     if (h === 0) { path.length = g; return true; }
     if (g + h > limit) return false;
-    if (++nodes > BUDGET) { over = true; return false; }
+    if (++nodes > budget) { over = true; return false; }
     for (const m of moves) {
       // never turn a face twice in a row, and fix an order within an axis so L R and R L are not both tried
       if (lastFace >= 0 && (m.face === lastFace || (AXIS[m.face] === AXIS[lastFace] && m.face < lastFace))) continue;

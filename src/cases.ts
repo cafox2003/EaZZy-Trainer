@@ -1,7 +1,7 @@
 import type { KPattern } from "cubing/kpuzzle";
 import { loadAlgs } from "./data";
 import { holds, replay, resolve, stepsFor } from "./segment";
-import type { MethodDef, Solve } from "./types";
+import type { Cond, MethodDef, Solve } from "./types";
 
 export interface Entry { name: string; alg: string }
 export interface CaseInfo {
@@ -16,11 +16,17 @@ const AUF = ["", "U", "U2", "U'"];
 const moveCount = (alg: string) => alg.split(/\s+/).filter((m) => m && !/^[xyz]/.test(m)).length;
 
 /**
- * The case whose alg finishes `state` (corners only, or the whole cube), allowing a U turn before and after it.
+ * The case whose alg finishes `state` (corners only, or the whole cube, or just the last layer's orientation), allowing a U turn before and after it.
  * Null if no alg does, e.g. when the position is already solved.
  */
-export function identifyCase(state: KPattern, ref: KPattern, solved: KPattern, entries: Entry[], solves: "corners" | "all" = "corners"): CaseInfo | null {
-  const goal = resolve(solved, solves === "all" ? [{ orbit: "EDGES" }, { orbit: "CORNERS" }] : [{ orbit: "CORNERS" }]);
+export function identifyCase(state: KPattern, ref: KPattern, solved: KPattern, entries: Entry[], solves: "corners" | "all" | "orientation" = "corners"): CaseInfo | null {
+  const goals: Record<typeof solves, Cond[]> = {
+    all: [{ orbit: "EDGES" }, { orbit: "CORNERS" }],
+    corners: [{ orbit: "CORNERS" }],
+    // OLL: every last-layer piece oriented (in any order), F2L untouched
+    orientation: [{ orbit: "EDGES", out: ["U"] }, { orbit: "CORNERS", out: ["U"] }, { orbit: "EDGES", any: ["U"], only: "orientation" }, { orbit: "CORNERS", any: ["U"], only: "orientation" }],
+  };
+  const goal = resolve(solved, goals[solves]);
   const fits = (alg: string, a: string, b: string) => holds(ref, state.applyAlg(`${a} ${alg} ${b}`), goal);
   const first = entries.find((e) => AUF.some((a) => AUF.some((b) => fits(e.alg, a, b))));
   if (!first) return null;

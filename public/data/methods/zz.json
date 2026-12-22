@@ -19,7 +19,7 @@
     "default": "zbll",
     "options": {
       "zbll": [{ "name": "ZBLL" }],
-      "oll-pll": [{ "name": "OLL", "solved": [{ "orbit": "CORNERS", "any": ["U"], "only": "orientation" }] }, { "name": "PLL", "algs": { "set": "pll", "solves": "all" } }],
+      "oll-pll": [{ "name": "OLL", "solved": [{ "orbit": "CORNERS", "any": ["U"], "only": "orientation" }], "algs": { "set": "oll", "solves": "orientation" } }, { "name": "PLL", "algs": { "set": "pll", "solves": "all" } }],
       "coll-epll": [{ "name": "COLL", "algs": { "set": "coll", "solves": "corners" }, "auf": true, "solved": [{ "orbit": "CORNERS", "any": ["U"] }] }, { "name": "EPLL", "algs": { "set": "epll", "solves": "all" } }]
     }
   }
