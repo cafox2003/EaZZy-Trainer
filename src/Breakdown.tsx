@@ -28,7 +28,6 @@ function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
       {rec.best && (
         <div className="muted">
           {diff < 0 ? `${-diff} moves shorter than suggested.` : diff === 0 ? "Matches the shortest solution." : `${diff} moves longer than suggested.`}
-          {" "}Suggestions keep the cross and earlier pairs and use only R U L D (F2/B2 only if nothing else works).
         </div>
       )}
       {rec.usedFB && <div className="warn">You turned F or B, which breaks edge orientation.</div>}
