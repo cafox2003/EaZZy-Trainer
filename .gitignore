@@ -1,3 +1,9 @@
 node_modules
 dist
 .claude/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+*.local
