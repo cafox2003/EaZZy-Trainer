@@ -13,28 +13,32 @@ const notation = (moves: Solve["moves"]) => compressMoves(moves.map((m) => m.mov
 
 const cache = new Map<number, (PairRec | null)[] | null>(); // recommendations per solve, so reopening a solve is instant
 
-function Recs({ rec }: { rec: PairRec }) {
-  const mine = rec.options.find((o) => o.pair === rec.solved);
-  const best = rec.options[0];
+const LABEL = { brilliant: "★ Brilliant", good: "✓ Good", inaccurate: "! Inaccurate", blunder: "✗ Blunder" } as const;
+
+function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
+  const diff = rec.best ? rec.htm - rec.best.htm : 0;
   return (
-    <div className="rec">
-      <div>
-        {rec.solved ? `Solved ${rec.solved}` : "Pair"} in {rec.htm} moves
-        {rec.usedFB && <span className="warn"> · used F/B turns (these break edge orientation)</span>}
-        {mine && (mine.htm < rec.htm ? <span className="warn"> · {rec.htm - mine.htm} shorter was possible</span> : <span className="good"> · matched the shortest</span>)}
-      </div>
-      {rec.options.map((o) => (
-        <div key={o.pair} className="mono opt">
-          <b>{o.pair}</b> {o.htm} moves{o === best && best.pair !== rec.solved ? " (shortest overall)" : ""}: {o.alg}
+    <div className="insight">
+      <div><b>Your {rec.pair} pair</b> · {rec.htm} moves: <span className="mono">{moves}</span></div>
+      {rec.best ? (
+        <div><b>Suggested</b> · {rec.best.htm} moves: <span className="mono">{rec.best.alg}</span></div>
+      ) : (
+        <div className="muted">No short suggestion found for this pair.</div>
+      )}
+      {rec.best && (
+        <div className="muted">
+          {diff < 0 ? `${-diff} moves shorter than suggested.` : diff === 0 ? "Matches the shortest solution." : `${diff} moves longer than suggested.`}
+          {" "}Suggestions keep the cross and earlier pairs and use only R U L D (F2/B2 only if nothing else works).
         </div>
-      ))}
-      {rec.unknown.length > 0 && <div className="muted">No short solution found for {rec.unknown.join(", ")}</div>}
+      )}
+      {rec.usedFB && <div className="warn">You turned F or B, which breaks edge orientation.</div>}
     </div>
   );
 }
 
 export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?: MethodDef; history: Solve[]; storage: Storage }) {
   const [tab, setTab] = useState<"overview" | "recon">("recon");
+  const [open, setOpen] = useState<number | null>(null); // phase whose insight is expanded
   const [recs, setRecs] = useState<(PairRec | null)[] | null | undefined>(undefined); // undefined = still working
   useEffect(() => {
     if (tab !== "recon" || !def?.f2lMoves || !solve.phases) return setRecs(null);
@@ -93,13 +97,26 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
         <div className="two">
           <div>
             <p className="mono">Scramble: {solve.scramble}{solve.orientation && ` · held ${solve.orientation}`}</p>
-            {phases ? phases.map((p, i) => (
-              <div key={p.name} className="recon">
-                <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b> <span className="muted">({p.moves} moves, {formatTime(dur[i])})</span>
-                <div className="mono">{notation(parts[i]) || "(already done)"}</div>
-                {recs?.[i] && <Recs rec={recs[i]!} />}
-              </div>
-            )) : <div className="mono">{notation(solve.moves)}</div>}
+            {phases ? phases.map((p, i) => {
+              const rec = recs?.[i];
+              const text = notation(parts[i]);
+              return (
+                <div key={p.name} className="phase">
+                  <div className="pname">
+                    <span className={`dot c${(p.group ?? i) % 5}`} /> <b>{p.name}</b>{rec && ` · ${rec.pair}`}
+                    {p.moves > 0 && <span className="muted"> {p.moves} · {formatTime(dur[i])}</span>}
+                  </div>
+                  <div className="mono pmoves">{text || <span className="muted">skip</span>}</div>
+                  <div>
+                    {rec?.grade && (
+                      <button className={`badge ${rec.grade}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[rec.grade]}</button>
+                    )}
+                    {rec && !rec.grade && <button className="badge" onClick={() => setOpen(open === i ? null : i)}>No suggestion</button>}
+                  </div>
+                  {rec && open === i && <Insight rec={rec} moves={text} />}
+                </div>
+              );
+            }) : <div className="mono">{notation(solve.moves)}</div>}
             {recs === undefined && def?.f2lMoves && <p className="muted">Finding shorter F2L solutions…</p>}
           </div>
           <Replay solve={solve} />

@@ -3,13 +3,18 @@ import { compressMoves } from "./moves";
 import { holds, replay, resolve, stepsFor } from "./segment";
 import type { Cond, MethodDef, Solve } from "./types";
 
-export interface Option { pair: string; alg: string; htm: number }
+export type Grade = "brilliant" | "good" | "inaccurate" | "blunder";
+
+/** How the user's move count compares with the shortest solution for the same pair. */
+export const grade = (user: number, best: number): Grade =>
+  user < best ? "brilliant" : user - best <= 2 ? "good" : user - best <= 5 ? "inaccurate" : "blunder";
+
 export interface PairRec {
-  solved: string | null; // the pair the user finished in this phase, if it was exactly one
+  pair: string; // the pair the user solved in this phase
   htm: number; // user's moves in this phase, half turns counted once
   usedFB: boolean; // user turned F or B, which breaks edge orientation
-  options: Option[]; // shortest alg for each unsolved pair, best first
-  unknown: string[]; // pairs with no solution within the limits
+  best: { alg: string; htm: number } | null; // shortest solution of that same pair; null if none within the limits
+  grade: Grade | null;
 }
 
 const FACES = "UDLRFB";
@@ -128,7 +133,7 @@ export async function recommend(solve: Solve, def: MethodDef): Promise<(PairRec 
   for (const p of solve.phases) {
     const a = from;
     from += p.moves;
-    if (p.group !== si || !p.part || !p.moves) { out.push(null); continue; } // not a pair phase, or the pair was already solved
+    if (p.group !== si || !p.part || !p.moves) { out.push(null); continue; } // not a pair phase, or the pair was skipped (already solved)
     await new Promise((r) => setTimeout(r)); // let the page breathe between searches
 
     const start = states[a], end = states[from];
@@ -141,20 +146,19 @@ export async function recommend(solve: Solve, def: MethodDef): Promise<(PairRec 
     for (const { c, s } of before) if (c.only !== "orientation") s.forEach((i) => (c.orbit === "EDGES" ? edges : corners).add(i));
     for (const u of solvedAtStart) { edges.add(u.edge); corners.add(u.corner); }
 
-    const options: Option[] = [], unknown: string[] = [];
-    for (const u of todo) {
-      const tr = { edges: [u.edge, ...[...edges].filter((x) => x !== u.edge)], corners: [u.corner, ...[...corners].filter((x) => x !== u.corner)] };
-      const alg = shortest(solved, ref, start, tr, base) ?? shortest(solved, ref, start, tr, withFallback);
-      if (alg) options.push({ pair: u.name, alg: alg.join(" "), htm: alg.length });
-      else unknown.push(u.name);
-    }
+    // only the pair the user actually solved is judged, never compared with other pairs
+    if (gained.length !== 1) { out.push(null); continue; }
+    const u = gained[0];
+    const tr = { edges: [u.edge, ...[...edges].filter((x) => x !== u.edge)], corners: [u.corner, ...[...corners].filter((x) => x !== u.corner)] };
+    const alg = shortest(solved, ref, start, tr, base) ?? shortest(solved, ref, start, tr, withFallback);
     const mine = solve.moves.slice(a, from).map((m) => m.move);
+    const htm = compressMoves(mine).length;
     out.push({
-      solved: gained.length === 1 ? gained[0].name : null,
-      htm: compressMoves(mine).length,
+      pair: u.name,
+      htm,
       usedFB: mine.some((m) => m[0] === "F" || m[0] === "B"),
-      options: options.sort((x, y) => x.htm - y.htm),
-      unknown,
+      best: alg && { alg: alg.join(" "), htm: alg.length },
+      grade: alg && grade(htm, alg.length),
     });
   }
   return out;
