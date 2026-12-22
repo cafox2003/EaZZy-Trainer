@@ -26,17 +26,22 @@ export class Tracker {
 
   move(m: string) {
     const { f, d } = toTurn(m);
-    const top = this.wrong[this.wrong.length - 1];
-    if (top) {
-      if (top.f === f && top.d === -d) this.wrong.pop();
-      else this.wrong.push({ f, d });
-      return;
-    }
+    if (this.wrong.length) return this.pushWrong(f, d);
     const exp = this.steps[this.idx];
     const ok = exp && exp.f === f && (exp.d === 0 || exp.d === d || (exp.d === "same" && this.dirs[this.idx - 1] === d));
     if (ok) this.dirs[this.idx++] = d;
     else if (this.idx > 0 && this.steps[this.idx - 1].f === f && this.dirs[this.idx - 1] === -d) this.idx--;
-    else this.wrong.push({ f, d });
+    else this.pushWrong(f, d);
+  }
+
+  // Merge the trailing run of the same face by net quarter turns, so U U and U' U' (either way round) cancel a U2.
+  private pushWrong(f: string, d: Dir) {
+    this.wrong.push({ f, d });
+    let start = this.wrong.length;
+    while (start > 0 && this.wrong[start - 1].f === f) start--;
+    const net = (((this.wrong.slice(start).reduce((n, t) => n + t.d, 0) % 4) + 4) % 4);
+    const turns: Turn[] = net === 0 ? [] : net === 1 ? [{ f, d: 1 }] : net === 2 ? [{ f, d: 1 }, { f, d: 1 }] : [{ f, d: -1 }];
+    this.wrong.splice(start, this.wrong.length - start, ...turns);
   }
 
   /** Moves that undo the wrong turns, e.g. ["R2", "U'"]. */

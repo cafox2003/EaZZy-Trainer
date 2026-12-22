@@ -3,7 +3,7 @@ import { connectSmartPuzzle, type BluetoothPuzzle } from "cubing/bluetooth";
 import { randomScrambleForEvent } from "cubing/scramble";
 import { cube3x3x3 } from "cubing/puzzles";
 import type { KPattern } from "cubing/kpuzzle";
-import { remapMove } from "./orientation";
+import { invertRotation, remapMove } from "./orientation";
 import type { VizApi } from "./Viz";
 import { Tracker, parseScramble } from "./scramble";
 import type { Solve } from "./types";
@@ -23,16 +23,26 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
 
   const s = useRef({
     phase: "scrambling" as Phase, scramble: "", solved: null as KPattern | null, target: null as KPattern | null,
-    pattern: null as KPattern | null, tracker: null as Tracker | null, t0: 0, moves: [] as Result["moves"], rotation, onSolve,
+    pattern: null as KPattern | null, tracker: null as Tracker | null, t0: 0, moves: [] as Result["moves"], rotation, activeRot: "", onSolve,
   });
   s.current.rotation = rotation;
   s.current.onSolve = onSolve;
 
   const go = (p: Phase) => { s.current.phase = p; setPhase(p); };
 
+  // The cube is scrambled in standard orientation, then turned (here and in the 3D view) to the solving orientation.
+  const turnView = (rot: string) => rot.split(/\s+/).filter(Boolean).forEach((r) => viz.current?.move(r));
+  const setActiveRot = (rot: string) => {
+    const c = s.current;
+    turnView(invertRotation(c.activeRot));
+    turnView(rot);
+    c.activeRot = rot;
+  };
+
   const newScramble = useCallback(async () => {
     const c = s.current;
     c.solved ??= (await cube3x3x3.kpuzzle()).defaultPattern();
+    setActiveRot("");
     const alg = await randomScrambleForEvent("333");
     c.scramble = alg.toString();
     c.pattern ??= c.solved;
@@ -47,14 +57,15 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
   const onMove = useCallback((e: { latestAlgLeaf: { toString(): string }; timeStamp: number }) => {
     const c = s.current;
     if (!c.pattern) return;
-    const move = remapMove(e.latestAlgLeaf.toString(), c.rotation);
-    c.pattern = c.pattern.applyMove(move);
+    const raw = e.latestAlgLeaf.toString();
+    c.pattern = c.pattern.applyMove(raw); // state is tracked in the cube's own frame, so rotation never affects it
+    const move = remapMove(raw, c.activeRot); // activeRot is "" while scrambling
     viz.current?.move(move);
 
     if (c.phase === "scrambling") {
       c.tracker!.move(move);
       setTrack({ idx: c.tracker!.idx, undo: c.tracker!.undo() });
-      if (c.pattern.isIdentical(c.target!)) go("ready");
+      if (c.pattern.isIdentical(c.target!)) { setActiveRot(c.rotation); go("ready"); }
       return;
     }
     if (c.phase === "ready") {
@@ -74,10 +85,14 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
 
   useEffect(() => { newScramble(); }, [newScramble]);
 
+  // changing the orientation while "ready" re-turns the cube; during a solve it applies from the next one
+  useEffect(() => { if (s.current.phase === "ready") setActiveRot(rotation); }, [rotation]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const connect = () =>
     connectSmartPuzzle().then((p) => { p.addAlgLeafListener(onMove); setCube(p); setError(""); }).catch((e) => setError(String(e)));
   const reset = () => {
     s.current.pattern = s.current.solved;
+    s.current.activeRot = "";
     viz.current?.reset();
     newScramble();
   };

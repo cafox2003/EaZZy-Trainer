@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { remapMove, rotationString } from "./orientation";
+import { invertRotation, remapMove, rotationString } from "./orientation";
 
 test("no rotation is identity", () => expect(remapMove("R'", "")).toBe("R'"));
 test("x: body F is on top", () => expect(remapMove("F", "x")).toBe("U"));
@@ -10,3 +10,5 @@ test("x2 y composes in order", () => {
   expect(remapMove("F", "x2 y")).toBe("R");
 });
 test("rotationString drops empties", () => expect(rotationString("", "y2")).toBe("y2"));
+
+test("invertRotation reverses order and inverts each turn", () => expect(invertRotation("x2 y'")).toBe("y x2"));

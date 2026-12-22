@@ -8,7 +8,11 @@ import { Viz, type VizApi } from "./Viz";
 import type { Storage } from "./storage";
 import type { MethodDef, Solve } from "./types";
 
-const ORIENTATIONS = ["", "x", "x2", "x'"].flatMap((x) => ["", "y", "y2", "y'"].map((y) => rotationString(x, y)));
+// single x turns first (most common), then single y turns, then every other combination
+const ORIENTATIONS = [
+  "", "x2", "x", "x'", "y", "y'", "y2",
+  ...["x2", "x", "x'"].flatMap((x) => ["y", "y'", "y2"].map((y) => rotationString(x, y))),
+];
 
 function Scramble({ text, phase, idx, undo }: { text: string; phase: string; idx: number; undo: string[] }) {
   if (phase === "scrambling" && undo.length)

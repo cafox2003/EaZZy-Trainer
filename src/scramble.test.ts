@@ -28,3 +28,9 @@ test("undoing a correct move steps progress back", () => {
 test("token ends mark where each move finishes", () => {
   expect(parseScramble("R U2 F").ends).toEqual([1, 3, 4]);
 });
+test("a wrong double turn is undone by a double turn in either direction", () => {
+  expect(run("R", ["U", "U"]).undo()).toEqual(["U2"]);
+  expect(run("R", ["U", "U", "U", "U"]).wrong).toEqual([]);
+  expect(run("R", ["U", "U", "U'", "U'"]).wrong).toEqual([]);
+  expect(run("R", ["U", "U", "U'"]).undo()).toEqual(["U'"]);
+});

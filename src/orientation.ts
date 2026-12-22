@@ -20,3 +20,6 @@ function rotateFace(face: string, rotation: string): string {
 export const remapMove = (move: string, rotation: string) => rotateFace(move[0], rotation) + move.slice(1);
 
 export const rotationString = (x: string, y: string) => [x, y].filter(Boolean).join(" ");
+
+const invertTurn = (r: string) => (r.endsWith("2") ? r : r.endsWith("'") ? r[0] : `${r}'`);
+export const invertRotation = (rotation: string) => rotation.split(/\s+/).filter(Boolean).reverse().map(invertTurn).join(" ");
