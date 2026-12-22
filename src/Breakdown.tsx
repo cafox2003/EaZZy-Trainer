@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { compressMoves } from "./moves";
+import { coalesceMoves, compressMoves } from "./moves";
 import { findCases, type CaseInfo } from "./cases";
 import { grade, recommend, type Grade, type PairRec } from "./recommend";
 import { Replay } from "./Replay";
@@ -45,7 +45,6 @@ function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
           {diff < 0 ? `${-diff} moves shorter than suggested.` : diff === 0 ? "Matches the shortest solution." : `${diff} moves longer than suggested.`}
         </div>
       )}
-      {rec.usedFB && <div className="warn">You turned F or B, which breaks edge orientation.</div>}
     </div>
   );
 }
@@ -77,7 +76,11 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
   const phases = solve.phases;
   const dur = phases ? durations(phases) : [];
   const same = history.filter((h) => h.phases?.length === phases?.length);
-  const avg = (i: number) => same.reduce((a, h) => a + durations(h.phases!)[i], 0) / same.length;
+  // skipped phases (no moves) say nothing about how long the phase takes, so they are left out of the average
+  const avg = (i: number) => {
+    const times = same.filter((h) => h.phases![i].moves > 0).map((h) => durations(h.phases!)[i]);
+    return times.length ? times.reduce((a, b) => a + b, 0) / times.length : null;
+  };
   const avgTotal = history.reduce((a, h) => a + h.time, 0) / history.length;
   let from = 0;
   const parts = (phases ?? []).map((p) => solve.moves.slice(from, (from += p.moves)));
@@ -104,8 +107,15 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
               {(phases ?? []).map((p, i) => (
                 <tr key={p.name}>
                   <td><span className={`dot c${(p.group ?? i) % 5}`} /> {p.name}</td>
-                  <td>{formatTime(dur[i])}</td><td>{Math.round((dur[i] / solve.time) * 100)}%</td>
-                  <td>{p.moves}</td><td>{tps(p.moves, dur[i])}</td><td>{formatTime(p.pause)}</td><td>{formatTime(avg(i))}</td>
+                  {p.moves ? (
+                    <>
+                      <td>{formatTime(dur[i])}</td><td>{Math.round((dur[i] / solve.time) * 100)}%</td>
+                      <td>{p.moves}</td><td>{tps(p.moves, dur[i])}</td><td>{formatTime(p.pause)}</td>
+                    </>
+                  ) : (
+                    <><td className="muted">skip</td><td>-</td><td>0</td><td>-</td><td>-</td></>
+                  )}
+                  <td>{formatTime(avg(i))}</td>
                 </tr>
               ))}
               <tr className="total">
@@ -124,7 +134,7 @@ export function Breakdown({ solve, def, history, storage }: { solve: Solve; def?
             {phases ? phases.map((p, i) => {
               const rec = recs?.[i];
               const kase = cases?.[i];
-              const userHtm = compressMoves(parts[i].map((m) => m.move)).length;
+              const userHtm = coalesceMoves(parts[i].map((m) => m.move)).length; // graded without redundant turns
               const text = notation(parts[i]);
               return (
                 <div key={p.name} className="phase">

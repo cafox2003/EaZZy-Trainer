@@ -74,11 +74,11 @@ for (const [set, { entries, cases, solves }] of Object.entries(SETS)) {
   }, 120000);
 }
 
-test("the bottom-layer mask dims everything but the four bottom edges and corners", async () => {
+test("the bottom-layer mask shows only the four bottom edges and corners, in regular colors", async () => {
   const mask = bottomLayerMask(await kp(), "oriented");
   const [e, c, ce] = mask.split(",").map((s) => s.split(":")[1]);
   expect([e.length, c.length, ce.length]).toEqual([12, 8, 6]);
-  expect([...e].filter((x) => x === "o")).toHaveLength(4);
+  expect([...e].filter((x) => x === "O")).toHaveLength(4);
   expect([...c].filter((x) => x === "-")).toHaveLength(4);
   expect(bottomLayerMask(await kp(), "full")).toContain("EDGES:");
   expect([...bottomLayerMask(await kp(), "full").split(",")[0]].filter((x) => x === "-")).toHaveLength(4);

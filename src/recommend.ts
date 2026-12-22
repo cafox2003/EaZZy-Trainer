@@ -1,5 +1,5 @@
 import type { KPattern } from "cubing/kpuzzle";
-import { compressMoves } from "./moves";
+import { coalesceMoves } from "./moves";
 import { holds, replay, resolve, stepsFor } from "./segment";
 import type { Cond, MethodDef, Solve } from "./types";
 
@@ -11,8 +11,7 @@ export const grade = (user: number, best: number): Grade =>
 
 export interface PairRec {
   pair: string; // the pair the user solved in this phase
-  htm: number; // user's moves in this phase, half turns counted once
-  usedFB: boolean; // user turned F or B, which breaks edge orientation
+  htm: number; // user's moves in this phase after redundant turns cancel (R R' is nothing), half turns counted once
   best: { alg: string; htm: number } | null; // shortest solution of that same pair; null if none within the limits
   grade: Grade | null;
 }
@@ -151,11 +150,10 @@ export async function recommend(solve: Solve, def: MethodDef): Promise<(PairRec 
     const tr = { edges: [u.edge, ...[...edges].filter((x) => x !== u.edge)], corners: [u.corner, ...[...corners].filter((x) => x !== u.corner)] };
     const alg = shortest(solved, ref, start, tr, base) ?? shortest(solved, ref, start, tr, withFallback);
     const mine = solve.moves.slice(a, from).map((m) => m.move);
-    const htm = compressMoves(mine).length;
+    const htm = coalesceMoves(mine).length;
     out.push({
       pair: u.name,
       htm,
-      usedFB: mine.some((m) => m[0] === "F" || m[0] === "B"),
       best: alg && { alg: alg.join(" "), htm: alg.length },
       grade: alg && grade(htm, alg.length),
     });

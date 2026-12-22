@@ -165,15 +165,15 @@ export function App({ storage }: { storage: Storage }) {
         </div>
         <div className="scroll">
           <table>
-            <thead><tr><th>Time</th><th>Moves</th><th>TPS</th><th>Method</th><th>Orientation</th><th /></tr></thead>
+            <thead><tr><th /><th>Time</th><th>Moves</th><th>TPS</th><th>Method</th><th>Orientation</th></tr></thead>
             <tbody>
               {[...solves].reverse().map((x) => (
                 <tr key={x.at} className={x.at === shown?.at ? "picked" : "pick"} onClick={() => setSelected(x.at)}>
-                  <td>{formatTime(x.time)}</td><td>{x.moves.length}</td><td>{(x.moves.length / (x.time / 1000)).toFixed(2)}</td>
-                  <td>{methods[x.method]?.name ?? x.method}</td><td>{x.orientation || "standard"}</td>
                   <td>
                     <button className="x" title="Delete this solve" onClick={(e) => { e.stopPropagation(); window.confirm(`Delete ${formatTime(x.time)}?`) && remove(x.at); }}>✕</button>
                   </td>
+                  <td>{formatTime(x.time)}</td><td>{x.moves.length}</td><td>{(x.moves.length / (x.time / 1000)).toFixed(2)}</td>
+                  <td>{methods[x.method]?.name ?? x.method}</td><td>{x.orientation || "standard"}</td>
                 </tr>
               ))}
             </tbody>
