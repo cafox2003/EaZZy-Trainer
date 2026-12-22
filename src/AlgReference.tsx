@@ -14,43 +14,17 @@ const SETS = [
   { id: "epll", name: "EPLL", edges: "full" },
 ] as const; // add sets here as their alg files get filled in
 
-// cubing names the sticker colors; these are clearer for red-green color blindness (lighter orange, darker bluish green, darker red),
-// and each side sticker also gets its initial so color is never the only cue.
-const SIDE: Record<string, { fill: string; letter: string }> = {
-  limegreen: { fill: "#009e73", letter: "G" },
-  orange: { fill: "#ffa51f", letter: "O" },
-  red: { fill: "#c0262d", letter: "R" },
-  "rgb(34, 102, 255)": { fill: "#2f6bff", letter: "B" },
+// cubing names the sticker colors; these are clearer for red-green color blindness (lighter orange, darker bluish green, darker red).
+const SIDE: Record<string, string> = {
+  limegreen: "#009e73",
+  orange: "#ffa51f",
+  red: "#c0262d",
 };
-const SVG_NS = "http://www.w3.org/2000/svg";
 
 function recolor(svg: SVGElement) {
-  const stopColor = (el: Element) => el.getAttribute("stop-color") ?? "";
-  try {
-    for (const el of svg.querySelectorAll<SVGGraphicsElement>("[id]")) {
-      const grad = /url\(["']?#([^)"']+)/.exec(el.getAttribute("style") ?? "")?.[1];
-      const stop = grad && svg.querySelector(`[id="${grad}"] stop`);
-      const side = stop && SIDE[stopColor(stop)];
-      if (!side) continue;
-      const box = el.getBBox();
-      const text = document.createElementNS(SVG_NS, "text");
-      text.textContent = side.letter;
-      text.setAttribute("x", String(box.x + box.width / 2));
-      text.setAttribute("y", String(box.y + box.height / 2));
-      text.setAttribute("text-anchor", "middle");
-      text.setAttribute("dominant-baseline", "central");
-      text.setAttribute("font-size", String(Math.min(box.width, box.height) * 0.7));
-      text.setAttribute("font-weight", "700");
-      text.setAttribute("font-family", "system-ui, sans-serif");
-      text.setAttribute("fill", "#10131a");
-      text.setAttribute("pointer-events", "none");
-      if (el.hasAttribute("transform")) text.setAttribute("transform", el.getAttribute("transform")!);
-      el.parentNode!.insertBefore(text, el.nextSibling);
-    }
-  } catch { /* labels are a bonus; the colors still work without them */ }
   for (const stop of svg.querySelectorAll("stop")) {
-    const side = SIDE[stopColor(stop)];
-    if (side) stop.setAttribute("stop-color", side.fill);
+    const fill = SIDE[stop.getAttribute("stop-color") ?? ""];
+    if (fill) stop.setAttribute("stop-color", fill);
   }
 }
 
@@ -67,11 +41,11 @@ function CaseDiagram({ alg, edges }: { alg: string; edges: "oriented" | "full" }
       svg.svgElement.style.width = svg.svgElement.style.height = "110px";
       wrapper = svg.wrapperElement;
       host.current!.append(wrapper);
-      recolor(svg.svgElement); // after appending: label placement needs the SVG laid out
+      recolor(svg.svgElement);
     });
     return () => { live = false; wrapper?.remove(); };
   }, [alg, edges]);
-  return <div ref={host} style={{ width: 110, height: 110 }} />;
+  return <div ref={host} style={{ width: 110, height: 110, flex: "none" }} />; // flex: none, or long algs squeeze the diagram
 }
 
 export function AlgReference({ storage }: { storage: Storage }) {
