@@ -1,14 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { loadMethods } from "./data";
 import { rotationString } from "./orientation";
+import { parseScramble } from "./scramble";
 import { useSession } from "./session";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
 import type { Storage } from "./storage";
 import type { MethodDef, Solve } from "./types";
 
-const X = ["", "x", "x2", "x'"];
-const Y = ["", "y", "y2", "y'"];
+const ORIENTATIONS = ["", "x", "x2", "x'"].flatMap((x) => ["", "y", "y2", "y'"].map((y) => rotationString(x, y)));
+
+function Scramble({ text, phase, idx, undo }: { text: string; phase: string; idx: number; undo: string[] }) {
+  if (phase === "scrambling" && undo.length)
+    return <div className="scramble wrong">Wrong move. Undo with: <b>{undo.join(" ")}</b></div>;
+  const { tokens, ends } = parseScramble(text);
+  const done = phase === "scrambling" ? idx : Infinity;
+  return (
+    <div className="scramble">
+      {tokens.map((t, i) => {
+        const start = i ? ends[i - 1] : 0;
+        const cls = done >= ends[i] ? "done" : done > start ? "part" : done === start ? "next" : "";
+        return <span key={i} className={cls}>{t} </span>;
+      })}
+    </div>
+  );
+}
 
 function Timer({ phase, startedAt, lastTime }: { phase: string; startedAt: number; lastTime: number | null }) {
   const [now, setNow] = useState(0);
@@ -31,8 +47,7 @@ export function App({ storage }: { storage: Storage }) {
   const [methods, setMethods] = useState<Record<string, MethodDef>>({});
   const [method, setMethod] = useState(storage.getSetting("method") ?? "cfop");
   const [ll, setLL] = useState(storage.getSetting("ll") ?? "");
-  const [rx, setRx] = useState(storage.getSetting("rx") ?? "");
-  const [ry, setRy] = useState(storage.getSetting("ry") ?? "");
+  const [orientation, setOrientation] = useState(storage.getSetting("orientation") ?? "");
   const [solves, setSolves] = useState<Solve[]>([]);
   const viz = useRef<VizApi | null>(null);
 
@@ -43,7 +58,6 @@ export function App({ storage }: { storage: Storage }) {
 
   const def = methods[method];
   const llKey = def && ll in def.lastLayer.options ? ll : (def?.lastLayer.default ?? "");
-  const orientation = rotationString(rx, ry);
 
   // the session callback is registered once, so read current settings through a ref
   const settings = useRef({ method, lastLayer: llKey, orientation });
@@ -84,9 +98,10 @@ export function App({ storage }: { storage: Storage }) {
         <div className="card">
           <Timer phase={s.phase} startedAt={s.startedAt} lastTime={s.lastTime} />
           <div className="status">{s.cube ? STATUS[s.phase] : "Connect your cube to start"}</div>
-          <div className="scramble">{s.scramble || "Generating scramble…"}</div>
+          {s.scramble ? <Scramble text={s.scramble} phase={s.phase} idx={s.track.idx} undo={s.track.undo} /> : <div className="scramble">Generating scramble…</div>}
           <div className="row" style={{ justifyContent: "center" }}>
-            <button onClick={s.newScramble} title="Use if your cube state and the scramble got out of sync">Skip scramble</button>
+            <button onClick={s.newScramble}>Skip scramble</button>
+            <button onClick={s.reset} title="Tell the app your cube is solved right now (e.g. if it was mixed up when you connected)">Reset cube state</button>
           </div>
         </div>
         <div className="card"><Viz api={viz} /></div>
@@ -105,11 +120,10 @@ export function App({ storage }: { storage: Storage }) {
               {def && Object.entries(def.lastLayer.options).map(([id, steps]) => <option key={id} value={id}>{steps.join(" / ")}</option>)}
             </select>
           </label>
-          <label>Cube held with: x
-            <select value={rx} onChange={pick("rx", setRx)}>{X.map((r) => <option key={r} value={r}>{r || "none"}</option>)}</select>
-          </label>
-          <label>then y
-            <select value={ry} onChange={pick("ry", setRy)}>{Y.map((r) => <option key={r} value={r}>{r || "none"}</option>)}</select>
+          <label>Solving orientation
+            <select value={orientation} onChange={pick("orientation", setOrientation)}>
+              {ORIENTATIONS.map((o) => <option key={o} value={o}>{o || "standard"}</option>)}
+            </select>
           </label>
         </div>
       </section>

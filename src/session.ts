@@ -5,12 +5,13 @@ import { cube3x3x3 } from "cubing/puzzles";
 import type { KPattern } from "cubing/kpuzzle";
 import { remapMove } from "./orientation";
 import type { VizApi } from "./Viz";
+import { Tracker, parseScramble } from "./scramble";
 import type { Solve } from "./types";
 
 export type Phase = "scrambling" | "ready" | "solving";
 type Result = Pick<Solve, "time" | "moves" | "scramble">;
 
-// Assumes the physical cube is solved whenever a scramble starts (true after a solve; use Skip to resync).
+// The tracked pattern mirrors the physical cube. It starts solved; use reset() if the cube was mixed up when connected.
 export function useSession(rotation: string, viz: { current: VizApi | null }, onSolve: (r: Result) => void) {
   const [phase, setPhase] = useState<Phase>("scrambling");
   const [scramble, setScramble] = useState("");
@@ -18,10 +19,11 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
   const [startedAt, setStartedAt] = useState(0); // performance.now() of first move
   const [lastTime, setLastTime] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [track, setTrack] = useState({ idx: 0, undo: [] as string[] });
 
   const s = useRef({
     phase: "scrambling" as Phase, scramble: "", solved: null as KPattern | null, target: null as KPattern | null,
-    pattern: null as KPattern | null, t0: 0, moves: [] as Result["moves"], rotation, onSolve,
+    pattern: null as KPattern | null, tracker: null as Tracker | null, t0: 0, moves: [] as Result["moves"], rotation, onSolve,
   });
   s.current.rotation = rotation;
   s.current.onSolve = onSolve;
@@ -33,10 +35,11 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     c.solved ??= (await cube3x3x3.kpuzzle()).defaultPattern();
     const alg = await randomScrambleForEvent("333");
     c.scramble = alg.toString();
-    c.target = c.solved.applyAlg(alg);
-    c.pattern = c.solved;
+    c.pattern ??= c.solved;
+    c.target = c.pattern.applyAlg(alg);
+    c.tracker = new Tracker(parseScramble(c.scramble).steps);
     c.moves = [];
-    viz.current?.setup(c.scramble);
+    setTrack({ idx: 0, undo: [] });
     setScramble(c.scramble);
     go("scrambling");
   }, [viz]);
@@ -49,6 +52,8 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     viz.current?.move(move);
 
     if (c.phase === "scrambling") {
+      c.tracker!.move(move);
+      setTrack({ idx: c.tracker!.idx, undo: c.tracker!.undo() });
       if (c.pattern.isIdentical(c.target!)) go("ready");
       return;
     }
@@ -71,7 +76,12 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
 
   const connect = () =>
     connectSmartPuzzle().then((p) => { p.addAlgLeafListener(onMove); setCube(p); setError(""); }).catch((e) => setError(String(e)));
+  const reset = () => {
+    s.current.pattern = s.current.solved;
+    viz.current?.reset();
+    newScramble();
+  };
   const disconnect = () => { cube?.disconnect(); setCube(undefined); };
 
-  return { phase, scramble, cube, startedAt, lastTime, error, connect, disconnect, newScramble };
+  return { phase, scramble, cube, startedAt, lastTime, error, track, reset, connect, disconnect, newScramble };
 }
