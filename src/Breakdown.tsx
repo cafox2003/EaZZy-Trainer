@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { coalesceMoves, compressMoves } from "./moves";
 import type { CaseInfo } from "./cases";
 import type { CrossRec } from "./eocross";
@@ -18,12 +18,12 @@ const tps = (moves: number, ms: number) => (ms ? (moves / (ms / 1000)).toFixed(2
 const notation = (moves: Solve["moves"]) => compressMoves(moves.map((m) => m.move)).join(" ");
 
 
-function CaseInsight({ kase, moves, htm }: { kase: CaseInfo; moves: string; htm: number }) {
+function CaseInsight({ kase, moves, htm, action }: { kase: CaseInfo; moves: string; htm: number; action?: ReactNode }) {
   const diff = htm - kase.best.htm;
   const others = kase.algs.filter((a) => !kase.best.alg.includes(a));
   return (
     <div className="insight">
-      <div><b>{kase.name}</b> · yours, {htm} moves: <span className="mono">{moves}</span></div>
+      <div className="head"><span><b>{kase.name}</b> · yours, {htm} moves: <span className="mono">{moves}</span></span>{action}</div>
       <div><b>Suggested</b> · {kase.best.htm} moves: <span className="mono">{kase.best.alg}</span></div>
       <div className="muted">{diff < 0 ? `${-diff} moves shorter than suggested.` : diff === 0 ? "Matches the shortest reference alg." : `${diff} moves longer than suggested.`}</div>
       {others.length > 0 && <div className="muted">Other algs: {others.map((a) => <span key={a} className="mono"> {a} ·</span>)}</div>}
@@ -42,11 +42,11 @@ function CrossInsight({ rec, name, moves }: { rec: CrossRec; name: string; moves
   );
 }
 
-function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
+function Insight({ rec, moves, action }: { rec: PairRec; moves: string; action?: ReactNode }) {
   const diff = rec.best ? rec.htm - rec.best.htm : 0;
   return (
     <div className="insight">
-      <div><b>Your {rec.pair} pair</b>{rec.case && <span className="muted"> #{shortId(rec.case.key)}</span>} · {rec.htm} moves: <span className="mono">{moves}</span></div>
+      <div className="head"><span><b>Your {rec.pair} pair</b>{rec.case && <span className="muted"> #{shortId(rec.case.key)}</span>} · {rec.htm} moves: <span className="mono">{moves}</span></span>{action}</div>
       {rec.best ? (
         <div><b>Suggested</b> · {rec.best.htm} moves: <span className="mono">{rec.best.alg}</span></div>
       ) : (
@@ -144,6 +144,7 @@ export function Breakdown({ solve, def, history, onTrain }: { solve: Solve; def?
               const kase = cases?.[i];
               const cr = cross?.[i];
               const trainable = all && def ? caseOfStep(solve, stepsFor(def, solve.lastLayer), all, i) : null;
+              const trainBtn = trainable && <button className="train" title="Practise this case in the trainer" onClick={() => onTrain(trainable)}>Train</button>;
               const userHtm = coalesceMoves(parts[i].map((m) => m.move)).length; // graded without redundant turns
               const text = notation(parts[i]);
               return (
@@ -158,7 +159,6 @@ export function Breakdown({ solve, def, history, onTrain }: { solve: Solve; def?
                       const g = withSkip(rec.grade, phases, i);
                       return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} title={g !== rec.grade ? "Brilliant: this also took care of the next step" : undefined}>{LABEL[g]}</button>;
                     })()}
-                    {trainable && <button className="badge case" title="Practise this case in the trainer" onClick={(e) => { e.stopPropagation(); onTrain(trainable); }}>Train</button>}
                     {cr?.grade && (() => {
                       const g = withSkip(cr.grade, phases, i);
                       return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[g]}</button>;
@@ -171,8 +171,8 @@ export function Breakdown({ solve, def, history, onTrain }: { solve: Solve; def?
                     })()}
                   </div>
                   {cr && open === i && <CrossInsight rec={cr} name={p.name} moves={text} />}
-                  {rec && open === i && <Insight rec={rec} moves={text} />}
-                  {kase && open === i && <CaseInsight kase={kase} moves={text} htm={userHtm} />}
+                  {rec && open === i && <Insight rec={rec} moves={text} action={trainBtn} />}
+                  {kase && open === i && <CaseInsight kase={kase} moves={text} htm={userHtm} action={trainBtn} />}
                 </div>
               );
             }) : <div className="mono">{notation(solve.moves)}</div>}
