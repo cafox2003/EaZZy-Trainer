@@ -1,5 +1,11 @@
 {
   "name": "Roux",
-  "phases": ["First Block", "Second Block", "CMLL", "LSE"],
-  "lastLayer": { "default": "cmll", "options": { "cmll": ["CMLL"] } }
+  "phases": [
+    { "name": "First Block", "solved": [{ "orbit": "EDGES", "any": ["L"], "out": ["U"] }, { "orbit": "CORNERS", "any": ["L"], "out": ["U"] }] },
+    { "name": "Second Block", "solved": [{ "orbit": "EDGES", "any": ["R"], "out": ["U"] }, { "orbit": "CORNERS", "any": ["R"], "out": ["U"] }] }
+  ],
+  "lastLayer": {
+    "default": "cmll",
+    "options": { "cmll": [{ "name": "CMLL", "auf": true, "solved": [{ "orbit": "CORNERS" }] }, { "name": "LSE" }] }
+  }
 }

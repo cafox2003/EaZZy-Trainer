@@ -1,5 +1,17 @@
 {
   "name": "CFOP",
-  "phases": ["Cross", "F2L", "LL"],
-  "lastLayer": { "default": "oll-pll", "options": { "oll-pll": ["OLL", "PLL"], "zbll": ["ZBLL"] } }
+  "phases": [
+    { "name": "Cross", "solved": [{ "orbit": "EDGES", "any": ["D"] }] },
+    { "name": "F2L", "solved": [{ "orbit": "EDGES", "out": ["U"] }, { "orbit": "CORNERS", "out": ["U"] }] }
+  ],
+  "lastLayer": {
+    "default": "oll-pll",
+    "options": {
+      "oll-pll": [
+        { "name": "OLL", "solved": [{ "orbit": "EDGES", "any": ["U"], "only": "orientation" }, { "orbit": "CORNERS", "any": ["U"], "only": "orientation" }] },
+        { "name": "PLL" }
+      ],
+      "zbll": [{ "name": "ZBLL" }]
+    }
+  }
 }

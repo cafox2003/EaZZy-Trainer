@@ -21,3 +21,6 @@ button.primary { background:var(--accent); border-color:var(--accent); color:#06
 table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; } td, th { text-align:left; padding:.3rem .5rem; border-bottom:1px solid #262a36; } th { color:var(--muted); font-weight:500; font-size:.8rem; }
 .scramble span { padding:0 .1em; border-radius:4px; } .scramble .done { color:var(--ok); opacity:.55; } .scramble .part { color:var(--warn); } .scramble .next { background:#2b3145; }
 .scramble.wrong { color:#ff6b6b; background:#3a1d22; border-radius:8px; padding:.6rem; word-spacing:normal; } .scramble.wrong b { font-size:1.3rem; color:var(--text); }
+.bar { display:flex; height:14px; border-radius:7px; overflow:hidden; gap:2px; margin-bottom:.75rem; } .seg { min-width:2px; }
+.c0 { background:#4f9dff; } .c1 { background:#3ecf8e; } .c2 { background:#f5a524; } .c3 { background:#c779ff; } .c4 { background:#ff6b6b; }
+.dot { display:inline-block; width:.7em; height:.7em; border-radius:50%; margin-right:.3em; }
