@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { Alg } from "cubing/alg";
 import { cube3x3x3 } from "cubing/puzzles";
 import colltxt from "../public/data/algs/coll.txt?raw";
+import olltxt from "../public/data/algs/oll.txt?raw";
 import eplltxt from "../public/data/algs/epll.txt?raw";
 import plltxt from "../public/data/algs/pll.txt?raw";
 import cfop from "../public/data/methods/cfop.json";
@@ -15,6 +16,7 @@ import type { MethodDef } from "./types";
 
 const AUF = ["", "U", "U2", "U'"];
 const SETS = {
+  oll: { entries: parseAlgs(olltxt), cases: 57, solves: "orientation" as const },
   coll: { entries: parseAlgs(colltxt), cases: 40, solves: "corners" as const },
   pll: { entries: parseAlgs(plltxt), cases: 21, solves: "all" as const },
   epll: { entries: parseAlgs(eplltxt), cases: 4, solves: "all" as const },
@@ -32,10 +34,16 @@ for (const [set, { entries, cases, solves }] of Object.entries(SETS)) {
     const co = resolve(solved, [{ orbit: "CORNERS", only: "orientation" }]);
     const corners = resolve(solved, [{ orbit: "CORNERS" }]);
     const everything = resolve(solved, [{ orbit: "EDGES" }, { orbit: "CORNERS" }]);
-    const goal = solves === "all" ? everything : corners;
+    const llOriented = resolve(solved, [{ orbit: "EDGES", any: ["U"], only: "orientation" }, { orbit: "CORNERS", any: ["U"], only: "orientation" }]);
+    const orientation = [...f2l, ...llOriented]; // OLL: F2L intact, every last-layer piece oriented, permutation free
+    const goal = solves === "all" ? everything : solves === "orientation" ? orientation : corners;
     const centers = JSON.stringify(solved.patternData.CENTERS);
     // a case is its position, ignoring U turns before and after; for COLL the edges are not part of it
-    const sig = (p: typeof solved) => JSON.stringify(solves === "all" ? p.patternData : p.patternData.CORNERS);
+    // (for OLL only the orientation of the pieces is, for COLL only the corners)
+    const sig = (p: typeof solved) => JSON.stringify(
+      solves === "all" ? p.patternData
+        : solves === "orientation" ? [p.patternData.EDGES.orientation, p.patternData.CORNERS.orientation]
+        : p.patternData.CORNERS);
     const classOf = (alg: string) => {
       const inv = new Alg(alg).invert().toString();
       return AUF.flatMap((a) => AUF.map((b) => sig(solved.applyAlg(`${a} ${inv} ${b}`)))).sort()[0];
@@ -45,9 +53,9 @@ for (const [set, { entries, cases, solves }] of Object.entries(SETS)) {
     for (const { name, alg } of entries) {
       const effect = solved.applyAlg(alg);
       expect(holds(solved, effect, f2l), `${name}: ${alg} keeps F2L`).toBe(true);
-      expect(holds(solved, effect, eo), `${name}: ${alg} keeps EO`).toBe(true);
+      if (set !== "oll") expect(holds(solved, effect, eo), `${name}: ${alg} keeps EO`).toBe(true);
       expect(JSON.stringify(effect.patternData.CENTERS), `${name}: ${alg} leaves the cube in its orientation`).toBe(centers);
-      if (set !== "coll") expect(holds(solved, effect, co), `${name}: ${alg} keeps corner orientation`).toBe(true);
+      if (set !== "coll" && set !== "oll") expect(holds(solved, effect, co), `${name}: ${alg} keeps corner orientation`).toBe(true);
       if (set === "epll") expect(AUF.some((u) => holds(solved, effect.applyAlg(u), corners)), `${name}: ${alg} leaves corners alone`).toBe(true);
 
       const caseState = solved.applyAlg(new Alg(alg).invert());
@@ -84,6 +92,10 @@ test("the bottom-layer mask shows only the four bottom edges and corners, in reg
   expect(shown(oriented, "CORNERS", "regular")).toBe(4);
   // in COLL only an edge's top sticker is shown; the others are ignored
   expect(oriented.orbits.EDGES.pieces.find((p) => (p?.facelets[0] as unknown) === "regular")!?.facelets[1]).toBe("ignored");
+  const top = bottomLayerMask(await kp(), "top"); // OLL: top stickers only, of corners too
+  expect(top.orbits.CORNERS.pieces.find((p) => (p?.facelets[0] as unknown) === "regular")!?.facelets[1]).toBe("ignored");
+  expect(shown(top, "EDGES", "regular")).toBe(4);
+  expect(shown(top, "CORNERS", "regular")).toBe(4);
   const full = bottomLayerMask(await kp(), "full");
   expect(full.orbits.EDGES.pieces.find((p) => (p?.facelets[0] as unknown) === "regular")!?.facelets[1]).toBe("regular");
 });
@@ -112,4 +124,17 @@ test("a CFOP PLL gets judged against the shortest reference alg for the case", a
   expect(cases[pll]?.name).toBe("T");
   expect(grade(14, cases[pll]!.best.htm)).toBe("good");
   expect(grade(cases[pll]!.best.htm + 6, cases[pll]!.best.htm)).toBe("blunder");
+});
+
+test("a CFOP OLL gets its case from the F2L-solved position and is judged against the shortest reference alg", async () => {
+  const def = cfop as unknown as MethodDef;
+  const { name, alg } = SETS.oll.entries.find((e) => e.name === "OLL 45")!;
+  const moves = quarters(alg);
+  const base = { at: 1, time: moves.length * 100, method: "cfop", lastLayer: "oll-pll", orientation: "", scramble: new Alg(alg).invert().toString(), moves };
+  const phases = (await segment(base, stepsFor(def, "oll-pll")))!;
+  const cases = (await findCases({ ...base, phases }, def, async (s) => SETS[s as keyof typeof SETS].entries))!;
+  const oll = phases.findIndex((p) => p.name === "OLL");
+  expect(cases[oll]?.name).toBe(name);
+  expect(cases[oll]?.best.htm).toBeLessThanOrEqual(alg.split(" ").length);
+  expect(grade(alg.split(" ").length, cases[oll]!.best.htm)).toBe("good");
 });

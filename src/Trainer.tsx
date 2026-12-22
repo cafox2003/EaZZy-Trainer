@@ -161,7 +161,7 @@ export function Trainer({ storage, state, update, rotation, tap, connected }: Tr
               </p>
             )}
             {showAlg && <div className="mono">{item.kind === "alg" ? <>{item.algs.map((a) => <div key={a}>{a}</div>)}<div className="muted">this rep: {drill.solution}</div></> : drill.solution}</div>}
-            {item.kind === "alg" && showAlg && <CaseDiagram alg={item.algs[0]} edges={item.solves === "all" ? "full" : "oriented"} />}
+            {item.kind === "alg" && showAlg && <CaseDiagram alg={item.algs[0]} edges={item.solves === "all" ? "full" : item.solves === "orientation" ? "top" : "oriented"} />}
             <div className="row" style={{ marginTop: ".5rem" }}>
               <button onClick={demo} disabled={stage === "demo"}>Show me</button>
               <button onClick={() => { run.current.peeked = true; setShowAlg((v) => !v); }}>{showAlg ? "Hide alg" : "Show alg"}</button>

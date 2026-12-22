@@ -1,5 +1,6 @@
 {
   "name": "CFOP",
+  "f2lMoves": ["R", "U", "L", "D", "F", "B"],
   "phases": [
     { "name": "Cross", "solved": [{ "orbit": "EDGES", "any": ["D"] }] },
     {
@@ -17,7 +18,7 @@
     "default": "oll-pll",
     "options": {
       "oll-pll": [
-        { "name": "OLL", "solved": [{ "orbit": "EDGES", "any": ["U"], "only": "orientation" }, { "orbit": "CORNERS", "any": ["U"], "only": "orientation" }] },
+        { "name": "OLL", "solved": [{ "orbit": "EDGES", "any": ["U"], "only": "orientation" }, { "orbit": "CORNERS", "any": ["U"], "only": "orientation" }], "algs": { "set": "oll", "solves": "orientation" } },
         { "name": "PLL", "algs": { "set": "pll", "solves": "all" } }
       ],
       "zbll": [{ "name": "ZBLL" }]

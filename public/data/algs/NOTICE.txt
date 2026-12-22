@@ -1,4 +1,4 @@
-The COLL algorithms in coll.txt come from Alg-Trainer by Tao Yu (https://github.com/tao-yu/Alg-Trainer), used under this license:
+The COLL, OLL, PLL and EPLL algorithms in coll.txt, oll.txt, pll.txt and epll.txt come from Alg-Trainer by Tao Yu (https://github.com/tao-yu/Alg-Trainer), used under this license:
 
 MIT License
 
