@@ -17,7 +17,7 @@ import type { Storage } from "./storage";
 import { Timer } from "./Timer";
 import {
   buildDrill, isLearned, itemName, pickNext, recordAttempt, removeItem, restoreDismissed,
-  type Drill, type Item, type TrainerHandle, type TrainerSettings,
+  type Drill, type Item, type TrainRequest, type TrainerHandle, type TrainerSettings,
 } from "./trainer";
 import { Viz, type VizApi } from "./Viz";
 
@@ -30,7 +30,7 @@ type Stage = "ready" | "running" | "done" | "demo";
 // Working fields for the rep in progress; the cube's move handler is registered once, so it reads these through a ref.
 interface Run { tracker: Tracker | null; drill: Drill | null; item: Item | null; stage: Stage; pattern: KPattern | null; moves: string[]; t0: number; peeked: boolean }
 
-export function Trainer({ state, update, rotation, tap, connected }: TrainerHandle & { rotation: string; tap: Tap; connected: boolean }) {
+export function Trainer({ state, update, rotation, tap, connected, request }: TrainerHandle & { rotation: string; tap: Tap; connected: boolean; request: TrainRequest | null }) {
   const { items, settings } = state;
   const viz = useRef<VizApi | null>(null);
   const run = useRef<Run>({ tracker: null, drill: null, item: null, stage: "ready", pattern: null, moves: [], t0: 0, peeked: false });
@@ -64,6 +64,13 @@ export function Trainer({ state, update, rotation, tap, connected }: TrainerHand
   };
   const stop = () => { clearTimers(); tap.current = null; run.current.drill = null; setDrill(null); setItemId(null); setPaused(false); };
   const next = (current?: string) => { const n = pickNext(stateRef.current, current); n ? start(n, 1) : stop(); };
+
+  // a "Train" button elsewhere asked for a case; by now it is in the list
+  useEffect(() => {
+    if (!request) return;
+    const it = stateRef.current.items.find((i) => i.id === request.item.id) ?? request.item;
+    start(it, 1);
+  }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // show the case on the virtual cube: the physical cube never needs to be set up
   useEffect(() => { if (drill) viz.current?.setup(drill.view); }, [drill]);

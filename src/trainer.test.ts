@@ -11,7 +11,7 @@ import { isFaceAlg } from "./moves";
 import { recommend } from "./recommend";
 import { holds, segment, stepsFor } from "./segment";
 import {
-  addItems, algItem, buildDrill, shortId, minePhases, recordMine, defaultTrainer, isLearned, pickNext, recordAttempt, removeItem, restoreDismissed, suggestItems, weakness,
+  addItems, algItem, buildDrill, caseOfStep, shortId, minePhases, recordMine, defaultTrainer, isLearned, pickNext, recordAttempt, removeItem, restoreDismissed, suggestItems, weakness,
   type Attempt, type F2LItem, type Item, type TrainerSettings,
 } from "./trainer";
 import type { MethodDef, Solve, Step } from "./types";
@@ -150,4 +150,11 @@ test("a step that leaves the next one nothing to do is brilliant; F2L cases get 
   expect(shortId("f2l:FR:a:b:")).toMatch(/^[0-9A-Z]{4}$/);
   expect(shortId("f2l:FR:a:b:")).not.toBe(shortId("f2l:FR:a:c:"));
   expect(shortId("f2l:FR:a:b:")).toBe(shortId("f2l:FR:a:b:"));
+});
+
+test("any step with a case can be turned into a trainer item, whatever its grade", () => {
+  const { solve, steps, analysis } = mockSolve("good", 11);
+  expect(caseOfStep(solve, steps, analysis, 0)).toMatchObject({ kind: "f2l", id: "f2l:FR:1", source: "manual" });
+  expect(caseOfStep(solve, steps, analysis, 1)).toMatchObject({ kind: "alg", id: "coll:Pi 2" });
+  expect(caseOfStep(solve, steps, analysis, 5)).toBeNull();
 });

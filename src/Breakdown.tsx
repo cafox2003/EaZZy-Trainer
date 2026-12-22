@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { coalesceMoves, compressMoves } from "./moves";
 import type { CaseInfo } from "./cases";
 import type { CrossRec } from "./eocross";
-import { analyse } from "./analysis";
+import { analyse, type Analysis } from "./analysis";
 import { LABEL, withSkip } from "./grades";
-import { shortId } from "./trainer";
+import { caseOfStep, shortId, type Item } from "./trainer";
+import { stepsFor } from "./segment";
 import { grade, type Grade, type PairRec } from "./recommend";
 import { Replay } from "./Replay";
 import { Section } from "./Section";
@@ -60,18 +61,19 @@ function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
   );
 }
 
-export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodDef; history: Solve[] }) {
+export function Breakdown({ solve, def, history, onTrain }: { solve: Solve; def?: MethodDef; history: Solve[]; onTrain: (item: Item) => void }) {
   const [tab, setTab] = useState<"overview" | "recon">("recon");
   const [step, setStep] = useState<number | null>(null); // phase shown on the cube, null = whole solve
   const [open, setOpen] = useState<number | null>(null); // phase whose insight is expanded
   const [recs, setRecs] = useState<(PairRec | null)[] | null | undefined>(undefined); // undefined = still working
   const [cases, setCases] = useState<(CaseInfo | null)[] | null>(null);
   const [cross, setCross] = useState<(CrossRec | null)[] | null>(null);
+  const [all, setAll] = useState<Analysis | null>(null);
   useEffect(() => {
-    if (tab !== "recon" || !def) { setCases(null); setRecs(null); setCross(null); return; }
+    if (tab !== "recon" || !def) { setCases(null); setRecs(null); setCross(null); setAll(null); return; }
     let live = true;
     setRecs(def.f2lMoves && solve.phases ? undefined : null);
-    analyse(solve, def).then((a) => { if (live) { setCases(a.cases); setCross(a.cross); setRecs(def.f2lMoves && solve.phases ? a.recs : null); } });
+    analyse(solve, def).then((a) => { if (live) { setCases(a.cases); setCross(a.cross); setAll(a); setRecs(def.f2lMoves && solve.phases ? a.recs : null); } });
     return () => { live = false; };
   }, [tab, solve, def]);
   useEffect(() => setStep(null), [solve.at]);
@@ -141,6 +143,7 @@ export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodD
               const rec = recs?.[i];
               const kase = cases?.[i];
               const cr = cross?.[i];
+              const trainable = all && def ? caseOfStep(solve, stepsFor(def, solve.lastLayer), all, i) : null;
               const userHtm = coalesceMoves(parts[i].map((m) => m.move)).length; // graded without redundant turns
               const text = notation(parts[i]);
               return (
@@ -155,6 +158,7 @@ export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodD
                       const g = withSkip(rec.grade, phases, i);
                       return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} title={g !== rec.grade ? "Brilliant: this also took care of the next step" : undefined}>{LABEL[g]}</button>;
                     })()}
+                    {trainable && <button className="badge case" title="Practise this case in the trainer" onClick={(e) => { e.stopPropagation(); onTrain(trainable); }}>Train</button>}
                     {cr?.grade && (() => {
                       const g = withSkip(cr.grade, phases, i);
                       return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[g]}</button>;

@@ -12,7 +12,7 @@ import { Trainer } from "./Trainer";
 import { useTrainer } from "./trainerStore";
 import { analyse } from "./analysis";
 import { detectLastLayer } from "./detect";
-import { addItems, minePhases, recordMine, suggestItems } from "./trainer";
+import { addItems, minePhases, recordMine, suggestItems, type Item, type TrainRequest } from "./trainer";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
 import type { Storage } from "./storage";
@@ -97,6 +97,14 @@ export function App({ storage }: { storage: Storage }) {
       if (def && phases) analyse(done, def).then((a) => updateTrainer((t) => recordMine(addItems(t, suggestItems(done, steps, a, t.settings)), minePhases(done, steps, a))));
     });
   }, tap);
+
+  // "Train" on a step: add the case (even if it was removed before, since this is a deliberate ask), then drill it
+  const [request, setRequest] = useState<TrainRequest | null>(null);
+  const train = (item: Item) => {
+    updateTrainer((t) => addItems({ ...t, dismissed: t.dismissed.filter((d) => d !== item.id) }, [item]));
+    setRequest((r) => ({ item, n: (r?.n ?? 0) + 1 }));
+    setTab("trainer");
+  };
 
   keys.current = { newScramble: s.newScramble, flipTheme };
 
@@ -217,13 +225,14 @@ export function App({ storage }: { storage: Storage }) {
               solve={shown}
               def={methods[shown.method]}
               history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
+              onTrain={train}
             />
           ) : <p className="muted">Solve something and its analysis shows up here.</p>}
         </div>
       </div>
 
       <div hidden={tab !== "trainer"}>
-        <Trainer state={trainer} update={updateTrainer} rotation={orientation} tap={tap} connected={!!s.cube} />
+        <Trainer state={trainer} update={updateTrainer} rotation={orientation} tap={tap} connected={!!s.cube} request={request} />
       </div>
 
       <div hidden={tab !== "algs"}>

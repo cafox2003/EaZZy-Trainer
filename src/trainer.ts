@@ -2,7 +2,7 @@ import { Alg } from "cubing/alg";
 import type { KPattern } from "cubing/kpuzzle";
 import type { Analysis } from "./analysis";
 import { coalesceMoves, compressMoves, isFaceAlg, moveCount } from "./moves";
-import { grade, type F2LCase, type Grade } from "./recommend";
+import { grade, type F2LCase, type Grade, type PairRec } from "./recommend";
 import { withSkip } from "./grades";
 import { resolve, type Resolved } from "./segment";
 import type { Solve, Step } from "./types";
@@ -48,6 +48,21 @@ const STREAK = 3; // this many clean attempts in a row and a case counts as lear
 const isBad = (g: Grade | null | undefined, level: TrainerSettings["autoAdd"]) =>
   level !== "off" && (g === "blunder" || (level === "inaccurate" && g === "inaccurate"));
 
+const f2lItemOf = (rec: PairRec, base: { added: number; source: Item["source"]; attempts: Attempt[] }): F2LItem => ({
+  ...base, id: rec.case!.key, kind: "f2l", label: `F2L ${rec.pair} #${shortId(rec.case!.key)}`, pair: rec.pair, setup: rec.case!.setup,
+  solution: rec.case!.solution, solutionHtm: rec.best!.htm, goal: rec.case!.goal, kept: rec.case!.kept,
+});
+
+/** The case behind one step of a solve (an F2L pair or an alg-set case), whatever its grade, ready to be trained. null if the step has none. */
+export function caseOfStep(solve: Solve, steps: Step[], a: Analysis, i: number): Item | null {
+  const p = solve.phases?.[i];
+  if (!p) return null;
+  const rec = a.recs?.[i], kase = a.cases?.[i], algs = steps[p.group ?? -1]?.algs;
+  if (rec?.case && rec.best) return f2lItemOf(rec, { added: Date.now(), source: "manual", attempts: [] });
+  if (kase && algs) return algItem(algs.set, kase.name, kase.algs, algs.solves, "manual");
+  return null;
+}
+
 /** Cases from this solve that are graded badly enough to practise. */
 export function suggestItems(solve: Solve, steps: Step[], a: Analysis, s: TrainerSettings): Item[] {
   if (!solve.phases || s.autoAdd === "off") return [];
@@ -59,7 +74,7 @@ export function suggestItems(solve: Solve, steps: Step[], a: Analysis, s: Traine
     const base = { added: Date.now(), source: "auto" as const, attempts: [] };
 
     if (s.f2l && rec?.case && rec.best && isBad(withSkip(rec.grade, solve.phases, i), s.autoAdd)) {
-      out.push({ ...base, id: rec.case.key, kind: "f2l", label: `F2L ${rec.pair} #${shortId(rec.case.key)}`, pair: rec.pair, setup: rec.case.setup, solution: rec.case.solution, solutionHtm: rec.best.htm, goal: rec.case.goal, kept: rec.case.kept });
+      out.push(f2lItemOf(rec, base));
     }
     if (s.algs && kase && algs && isBad(withSkip(grade(coalesceMoves(mine).length, kase.best.htm), solve.phases, i), s.autoAdd)) {
       out.push(algItem(algs.set, kase.name, kase.algs, algs.solves, "auto"));
@@ -203,6 +218,9 @@ export function buildDrill(solved: KPattern, item: Item, rotation: string, rando
   const view = `${rotation} ${setup}`.trim();
   return { setup, view, solution, expected, goal, ref: solved.applyAlg(rotation), start: solved.applyAlg(view) };
 }
+
+/** Ask the trainer to start drilling a case (n changes with every ask, so asking for the same case twice works). */
+export interface TrainRequest { item: Item; n: number }
 
 /** What the UI needs to read and change the trainer's state. */
 export interface TrainerHandle { state: TrainerState; update: (f: (t: TrainerState) => TrainerState) => void }
