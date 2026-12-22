@@ -82,3 +82,31 @@ table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
 .credits { color:var(--muted); font-size:.8rem; text-align:center; padding-top:.5rem; } .credits a { color:var(--accent); }
 .opts { display:grid; gap:.6rem; }
 .opts label select { width:100%; }
+
+/* touch and small screens */
+button, select, summary, tr.pick { touch-action:manipulation; }
+@media (max-width:900px) {
+  .center { order:-1; } /* timer first, options and times below it */
+  .topbar { position:static; }
+  .nav { order:3; width:100%; } .nav button { flex:1; }
+  .times { max-height:40vh; }
+}
+@media (max-width:700px) {
+  body { font-size:15px; }
+  .app { padding:0 .5rem 1.5rem; gap:.75rem; }
+  .card, .panel { padding:.75rem; }
+  button, select, input[type=number] { min-height:2.75rem; } /* 44px touch targets */
+  button.icon { width:2.75rem; } button.x { min-height:2.25rem; min-width:2.25rem; } .badge { min-height:0; }
+  .topbar { gap:.5rem; } .cubebar { flex-wrap:wrap; width:100%; } .grow { display:none; }
+  .opts label, .opts select { width:100%; }
+  .scrambler { flex-direction:column-reverse; gap:.5rem; } .scrambler .scramble { word-spacing:.25em; }
+  .phase { grid-template-columns:1fr; } .phase .pmoves { order:2; }
+  .tabs { flex-wrap:wrap; }
+  .scroll { max-height:50vh; overflow:auto; -webkit-overflow-scrolling:touch; }
+  .panel table { display:block; overflow-x:auto; white-space:nowrap; }
+  .drill .row button { flex:1 1 40%; }
+  .row { gap:.6rem; } .row label { flex:1 1 45%; }
+  .case { grid-template-columns:96px minmax(0, 1fr); }
+  .stage { gap:.75rem; }
+  .stats b { font-size:.95rem; }
+}

@@ -36,7 +36,7 @@ function CrossInsight({ rec, name, moves }: { rec: CrossRec; name: string; moves
     <div className="insight">
       <div><b>Your {name}</b> · {rec.htm} moves: <span className="mono">{moves}</span></div>
       {rec.best ? <div><b>Shortest</b> · {rec.best.htm} moves: <span className="mono">{rec.best.alg}</span></div> : <div className="muted">No short solution found.</div>}
-      {rec.best && <div className="muted">{diff === 0 ? "As short as possible." : `${diff} moves longer than the shortest. Rated more leniently than F2L pairs, since the shortest cross is hard to find by hand.`}</div>}
+      {rec.best && <div className="muted">{diff === 0 ? "As short as possible." : `${diff} moves longer than the shortest.`}</div>}
     </div>
   );
 }

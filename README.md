@@ -1,5 +1,7 @@
 # EaZZyTrainer - A ZZ-first virtual cube trainer
 
+Inspired by [Acubemy](https://acubemy.com).
+
 EaZZyTrainer is a static web app (React + TypeScript + Vite) that connects to a Bluetooth smart cube, gives you scrambles, times your solves, breaks each solve into steps for CFOP, ZZ or Roux, and then drills the cases you got wrong on a virtual cube. There is no backend.
 
 ## Features
@@ -57,6 +59,7 @@ GPL-3.0-or-later; see `LICENSE`. cubing.js is dual-licensed MPL-2.0 OR GPL-3.0-o
 
 - [cubing.js](https://github.com/cubing/cubing.js) by Lucas Garron and contributors (MPL-2.0 OR GPL-3.0-or-later): Bluetooth connection (`cubing/bluetooth`, which provides the smart cube protocol support, including QiYi), the 3D cube (`cubing/twisty`), SVG case diagrams, scrambles, and puzzle/alg logic.
 - Default COLL, OLL, PLL and EPLL algs come from [Alg-Trainer](https://github.com/tao-yu/Alg-Trainer) by Tao Yu (MIT). The full license is in `THIRD_PARTY_NOTICES.md`.
+- The look and feel of the solve analysis and trainer is inspired by [Acubemy](https://acubemy.com). EaZZyTrainer is an independent project, not affiliated with or endorsed by Acubemy, and contains none of its code or assets.
 - Step colours use the Okabe-Ito colour-blind-safe palette (Masataka Okabe and Kei Ito).
 - On Firefox, Web Bluetooth comes from the separate [WebBluetooth for Firefox](https://addons.mozilla.org/addon/webbluetooth-for-firefox/) extension and native helper. It is not bundled or distributed here.
 

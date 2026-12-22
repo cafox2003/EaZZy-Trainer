@@ -11,6 +11,7 @@ import { Scramble } from "./Scramble";
 import { Trainer } from "./Trainer";
 import { useTrainer } from "./trainerStore";
 import { analyse } from "./analysis";
+import { detectLastLayer } from "./detect";
 import { addItems, minePhases, recordMine, suggestItems } from "./trainer";
 import { ao, formatTime } from "./stats";
 import { Viz, type VizApi } from "./Viz";
@@ -41,6 +42,7 @@ export function App({ storage }: { storage: Storage }) {
   const [methods, setMethods] = useState<Record<string, MethodDef>>({});
   const [method, setMethod] = useState(storage.getSetting("method") ?? "cfop");
   const [ll, setLL] = useState(storage.getSetting("ll") ?? "");
+  const [autoLL, setAutoLL] = useState(storage.getSetting("autoLL") !== "0"); // on unless turned off
   const [orientation, setOrientation] = useState(storage.getSetting("orientation") ?? "");
   const [solves, setSolves] = useState<Solve[]>([]);
   const [tab, setTab] = useState<Tab>("solve");
@@ -75,13 +77,18 @@ export function App({ storage }: { storage: Storage }) {
 
   // the session callback is registered once, so read current settings through a ref
   const steps = def ? stepsFor(def, llKey) : [];
-  const settings = useRef({ method, lastLayer: llKey, orientation, steps, def });
-  settings.current = { method, lastLayer: llKey, orientation, steps, def };
+  const settings = useRef({ method, lastLayer: llKey, orientation, steps, def, autoLL });
+  settings.current = { method, lastLayer: llKey, orientation, steps, def, autoLL };
 
   const s = useSession(orientation, viz, (r) => {
-    const { steps, def, ...rest } = settings.current;
+    const { steps: chosen, def, autoLL, ...rest } = settings.current;
     const solve: Solve = { at: Date.now(), ...rest, ...r };
-    segment(solve, steps).catch(() => null).then((phases) => {
+    // with auto-detect on, the last-layer approach is judged from the moves; the selected one is the fallback
+    (autoLL && def ? detectLastLayer(solve, def).catch(() => null) : Promise.resolve(null)).then((found) => {
+      const steps = found && def ? stepsFor(def, found) : chosen;
+      if (found) solve.lastLayer = found;
+      return segment(solve, steps).catch(() => null).then((phases) => ({ phases, steps }));
+    }).then(({ phases, steps }) => {
       const done = phases ? { ...solve, phases } : solve;
       storage.saveSolve(done);
       setSolves((all) => [...all, done]);
@@ -148,11 +155,12 @@ export function App({ storage }: { storage: Storage }) {
                 {Object.entries(methods).map(([id, m]) => <option key={id} value={id}>{m.name}</option>)}
               </select>
             </label>
-            <label>Last layer
+            <label>Last layer (used when detection is off or unsure)
               <select value={llKey} onChange={pick("ll", setLL)}>
                 {def && Object.entries(def.lastLayer.options).map(([id, st]) => <option key={id} value={id}>{st.map((x) => x.name).join(" / ")}</option>)}
               </select>
             </label>
+            <label className="check"><input type="checkbox" checked={autoLL} onChange={(e) => { storage.setSetting("autoLL", e.target.checked ? "1" : "0"); setAutoLL(e.target.checked); }} /> Detect OLL+PLL or COLL+EPLL from my moves</label>
             <label>Solving orientation
               <select value={orientation} onChange={pick("orientation", setOrientation)}>
                 {ORIENTATIONS.map((o) => <option key={o} value={o}>{o || "standard"}</option>)}
@@ -225,6 +233,7 @@ export function App({ storage }: { storage: Storage }) {
       <footer className="credits">
         <a href="https://github.com/cafox2003/EaZZy-Trainer" target="_blank" rel="noreferrer">EaZZyTrainer on GitHub</a> (GPL-3.0) ·
         Bluetooth cube connection, 3D cube and diagrams by <a href="https://github.com/cubing/cubing.js" target="_blank" rel="noreferrer">cubing.js</a> ·
+        inspired by <a href="https://acubemy.com" target="_blank" rel="noreferrer">Acubemy</a> ·
         default algs from <a href="https://github.com/tao-yu/Alg-Trainer" target="_blank" rel="noreferrer">Tao Yu's Alg-Trainer</a>
       </footer>
     </div>
