@@ -1,0 +1,5 @@
+{
+  "name": "CFOP",
+  "phases": ["Cross", "F2L", "LL"],
+  "lastLayer": { "default": "oll-pll", "options": { "oll-pll": ["OLL", "PLL"], "zbll": ["ZBLL"] } }
+}

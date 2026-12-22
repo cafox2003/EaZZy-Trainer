@@ -1,0 +1,5 @@
+{
+  "name": "ZZ",
+  "phases": ["EOLine", "F2L", "LL"],
+  "lastLayer": { "default": "zbll", "options": { "zbll": ["ZBLL"], "oll-pll": ["OLL", "PLL"], "coll-epll": ["COLL", "EPLL"] } }
+}

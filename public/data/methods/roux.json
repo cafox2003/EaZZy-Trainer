@@ -1,0 +1,5 @@
+{
+  "name": "Roux",
+  "phases": ["First Block", "Second Block", "CMLL", "LSE"],
+  "lastLayer": { "default": "cmll", "options": { "cmll": ["CMLL"] } }
+}
