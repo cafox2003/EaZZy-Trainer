@@ -16,7 +16,7 @@ import { formatTime } from "./stats";
 import type { Storage } from "./storage";
 import { Timer } from "./Timer";
 import {
-  buildDrill, isLearned, pickNext, recordAttempt, removeItem, restoreDismissed,
+  buildDrill, isLearned, itemName, pickNext, recordAttempt, removeItem, restoreDismissed,
   type Drill, type Item, type TrainerHandle, type TrainerSettings,
 } from "./trainer";
 import { Viz, type VizApi } from "./Viz";
@@ -155,7 +155,7 @@ export function Trainer({ state, update, rotation, tap, connected }: TrainerHand
         <div className="drill">
           <div className="card"><Viz api={viz} /></div>
           <div>
-            <h3 style={{ margin: 0 }}>{item.label}{item.kind === "alg" && <span className="muted"> · {item.set.toUpperCase()}</span>} <span className="muted">· rep {rep}/{settings.reps}</span></h3>
+            <h3 style={{ margin: 0 }}>{itemName(item)}{item.kind === "alg" && <span className="muted"> · {item.set.toUpperCase()}</span>} <span className="muted">· rep {rep}/{settings.reps}</span></h3>
             <Timer phase={stage === "running" ? "solving" : stage === "done" ? "done" : "ready"} startedAt={startedAt} lastTime={result?.time ?? null} />
             {!connected && stage !== "demo" && <p className="muted">Connect your cube to drill; the case is already set up on the virtual cube, so the physical one can stay as it is.</p>}
             {stage === "ready" && connected && <p className="status">Do the solution on your cube. The timer starts on your first move.</p>}
@@ -193,15 +193,16 @@ export function Trainer({ state, update, rotation, tap, connected }: TrainerHand
       {items.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th /><th>Case</th><th>Type</th><th>Tries</th><th>Last</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th /><th>Case</th><th>Type</th><th>Alg</th><th>Tries</th><th>Last</th><th>Status</th><th /></tr></thead>
             <tbody>
               {items.map((i) => {
                 const l = last(i);
                 return (
                   <tr key={i.id} className={i.id === itemId ? "picked" : undefined}>
                     <td><button className="x" title="Remove it from the trainer for good" onClick={() => remove(i.id)}>✕</button></td>
-                    <td>{i.kind === "alg" ? `${i.set.toUpperCase()} ${i.name}` : i.label}</td>
+                    <td>{itemName(i)}</td>
                     <td>{i.kind === "alg" ? "alg" : "F2L"}{i.source === "auto" ? "" : " · manual"}</td>
+                    <td className="mono">{i.kind === "alg" ? i.algs[0] : i.solution}</td>
                     <td>{i.attempts.length}</td>
                     <td>{l ? <><span className={`badge ${l.grade}`}>{LABEL[l.grade]}</span> {formatTime(l.time)}</> : "-"}</td>
                     <td>{isLearned(i) ? <span className="good">learned</span> : l ? "practising" : "new"}</td>

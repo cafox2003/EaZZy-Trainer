@@ -23,8 +23,8 @@ const ORIENTATIONS = [
   ...["x", "x'", "x2"].flatMap((x) => ["y", "y'", "y2"].map((y) => rotationString(x, y))),
 ];
 
-type Tab = "solve" | "analysis" | "trainer" | "algs";
-const TABS: [Tab, string][] = [["solve", "Solve"], ["analysis", "Analysis"], ["trainer", "Trainer"], ["algs", "Algorithms"]];
+type Tab = "solve" | "trainer" | "algs";
+const TABS: [Tab, string][] = [["solve", "Solve"], ["trainer", "Trainer"], ["algs", "Algorithms"]];
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const REFRESH = "M21 12a9 9 0 1 1-3-6.7M21 3v6h-6";
@@ -46,12 +46,13 @@ export function App({ storage }: { storage: Storage }) {
   const [tab, setTab] = useState<Tab>("solve");
   const [theme, setTheme] = useState<"dark" | "light">(() => (storage.getSetting("theme") as "dark" | "light" | null) ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  // 1-4 switch tabs, N skips the scramble, T flips the theme; ignored while typing in a field or holding a modifier
+  // 1-3 switch tabs, 4 resets the cube state (not mid-solve), N skips the scramble, T flips the theme; ignored while typing in a field or holding a modifier
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, select, textarea")) return;
       const i = Number(e.key) - 1;
       if (i >= 0 && i < TABS.length) setTab(TABS[i][0]);
+      else if (e.key === "4") keys.current.reset();
       else if (e.key === "n") keys.current.newScramble();
       else if (e.key === "t") keys.current.flipTheme();
     };
@@ -59,7 +60,7 @@ export function App({ storage }: { storage: Storage }) {
     return () => removeEventListener("keydown", onKey);
   }, []);
   const flipTheme = () => { const t = theme === "dark" ? "light" : "dark"; storage.setSetting("theme", t); setTheme(t); };
-  const keys = useRef({ newScramble: () => {}, flipTheme: () => {} });
+  const keys = useRef({ newScramble: () => {}, flipTheme: () => {}, reset: () => {} });
   const [selected, setSelected] = useState<number | null>(null); // `at` of the solve being inspected; null = latest
   const viz = useRef<VizApi | null>(null);
   const tap: Tap = useRef(null);
@@ -91,7 +92,7 @@ export function App({ storage }: { storage: Storage }) {
     });
   }, tap);
 
-  keys.current = { newScramble: s.newScramble, flipTheme };
+  keys.current = { newScramble: s.newScramble, flipTheme, reset: () => s.phase !== "solving" && s.reset() };
 
   const pick = (key: string, set: (v: string) => void) => (e: { target: { value: string } }) => {
     storage.setSetting(key, e.target.value);
@@ -127,7 +128,7 @@ export function App({ storage }: { storage: Storage }) {
           {s.cube ? (
             <>
               <span>● {s.cube.name()}</span>
-              <button onClick={s.reset} title="Tell the app your cube is solved right now (e.g. if it was mixed up when you connected)">Reset cube state</button>
+              <button onClick={s.reset} title="Tell the app your cube is solved right now (e.g. if it was mixed up when you connected). Key: 4">Reset cube state</button>
               <button onClick={s.disconnect}>Disconnect</button>
             </>
           ) : (
@@ -142,6 +143,23 @@ export function App({ storage }: { storage: Storage }) {
 
       <div className="solve" hidden={tab !== "solve"}>
         <aside className="side">
+          <div className="card opts">
+            <label>Method
+              <select value={method} onChange={pick("method", setMethod)}>
+                {Object.entries(methods).map(([id, m]) => <option key={id} value={id}>{m.name}</option>)}
+              </select>
+            </label>
+            <label>Last layer
+              <select value={llKey} onChange={pick("ll", setLL)}>
+                {def && Object.entries(def.lastLayer.options).map(([id, st]) => <option key={id} value={id}>{st.map((x) => x.name).join(" / ")}</option>)}
+              </select>
+            </label>
+            <label>Solving orientation
+              <select value={orientation} onChange={pick("orientation", setOrientation)}>
+                {ORIENTATIONS.map((o) => <option key={o} value={o}>{o || "standard"}</option>)}
+              </select>
+            </label>
+          </div>
           <div className="card">
             <div className="stats">
               <div><b>{formatTime(times.length ? Math.min(...times) : null)}</b><span>best</span></div>
@@ -156,7 +174,7 @@ export function App({ storage }: { storage: Storage }) {
                 <thead><tr><th /><th>Time</th><th>Moves</th><th>TPS</th></tr></thead>
                 <tbody>
                   {[...solves].reverse().map((x) => (
-                    <tr key={x.at} className={x.at === shown?.at ? "picked pick" : "pick"} title="Analyse this solve" tabIndex={0} onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(x.at), setTab("analysis"))} onClick={() => { setSelected(x.at); setTab("analysis"); }}>
+                    <tr key={x.at} className={x.at === shown?.at ? "picked pick" : "pick"} title="Analyse this solve (shown under the timer)" tabIndex={0} onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(x.at))} onClick={() => setSelected(x.at)}>
                       <td>
                         <button className="x" aria-label="Delete this solve" title="Delete this solve" onClick={(e) => { e.stopPropagation(); window.confirm(`Delete ${formatTime(x.time)}?`) && remove(x.at); }}>✕</button>
                       </td>
@@ -187,34 +205,14 @@ export function App({ storage }: { storage: Storage }) {
               <Viz api={viz} />
             </div>
           </div>
-          <div className="card opts">
-            <label>Method
-              <select value={method} onChange={pick("method", setMethod)}>
-                {Object.entries(methods).map(([id, m]) => <option key={id} value={id}>{m.name}</option>)}
-              </select>
-            </label>
-            <label>Last layer
-              <select value={llKey} onChange={pick("ll", setLL)}>
-                {def && Object.entries(def.lastLayer.options).map(([id, st]) => <option key={id} value={id}>{st.map((x) => x.name).join(" / ")}</option>)}
-              </select>
-            </label>
-            <label>Solving orientation
-              <select value={orientation} onChange={pick("orientation", setOrientation)}>
-                {ORIENTATIONS.map((o) => <option key={o} value={o}>{o || "standard"}</option>)}
-              </select>
-            </label>
-          </div>
+          {shown ? (
+            <Breakdown
+              solve={shown}
+              def={methods[shown.method]}
+              history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
+            />
+          ) : <p className="muted">Solve something and its analysis shows up here.</p>}
         </div>
-      </div>
-
-      <div hidden={tab !== "analysis"}>
-        {shown ? (
-          <Breakdown
-            solve={shown}
-            def={methods[shown.method]}
-            history={solves.filter((x) => x.method === shown.method && x.lastLayer === shown.lastLayer)}
-          />
-        ) : <p className="muted">Solve something and it shows up here.</p>}
       </div>
 
       <div hidden={tab !== "trainer"}>
@@ -224,6 +222,12 @@ export function App({ storage }: { storage: Storage }) {
       <div hidden={tab !== "algs"}>
         <AlgReference trainer={{ state: trainer, update: updateTrainer }} />
       </div>
+
+      <footer className="credits">
+        <a href="https://js.cubing.net/cubing/" target="_blank" rel="noreferrer">cubing.js</a> provides the Bluetooth cube connection, 3D cube and diagrams ·
+        default algs by <a href="https://github.com/tao-yu/Alg-Trainer" target="_blank" rel="noreferrer">Tao Yu's Alg-Trainer</a> ·
+        GPL-3.0 · <a href="https://github.com/cubing/cubing.js" target="_blank" rel="noreferrer">source of cubing.js</a>
+      </footer>
     </div>
   );
 }

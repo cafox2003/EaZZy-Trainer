@@ -11,6 +11,8 @@ import type { Solve } from "./types";
 // While set, the handler gets every cube move first; returning true keeps the session from acting on it (the trainer uses this).
 export type Tap = { current: ((raw: string, timeStamp: number) => boolean) | null };
 
+const QUARTER_TURNS = ["U", "U'", "D", "D'", "L", "L'", "R", "R'", "F", "F'", "B", "B'"];
+
 export type Phase = "scrambling" | "ready" | "solving";
 type Result = Pick<Solve, "time" | "moves" | "scramble">;
 
@@ -26,7 +28,7 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
 
   const s = useRef({
     phase: "scrambling" as Phase, scramble: "", solved: null as KPattern | null, target: null as KPattern | null,
-    pattern: null as KPattern | null, tracker: null as Tracker | null, t0: 0, moves: [] as Result["moves"], rotation, activeRot: "", onSolve,
+    pattern: null as KPattern | null, tracker: null as Tracker | null, t0: 0, lastTs: 0, cube: null as BluetoothPuzzle | null, moves: [] as Result["moves"], rotation, activeRot: "", onSolve,
   });
   s.current.rotation = rotation;
   s.current.onSolve = onSolve;
@@ -62,12 +64,12 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     begin((await randomScrambleForEvent("333")).toString());
   }, [viz]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onMove = useCallback((e: { latestAlgLeaf: { toString(): string }; timeStamp: number }) => {
+  const handle = useCallback((raw: string, timeStamp: number) => {
     const c = s.current;
     if (!c.pattern) return;
-    const raw = e.latestAlgLeaf.toString();
+    c.lastTs = timeStamp;
     c.pattern = c.pattern.applyMove(raw); // state is tracked in the cube's own frame, so rotation never affects it
-    if (tap.current?.(raw, e.timeStamp)) return; // drilling in the trainer: the physical cube is not part of the session
+    if (tap.current?.(raw, timeStamp)) return; // drilling in the trainer: the physical cube is not part of the session
     const move = remapMove(raw, c.activeRot); // activeRot is "" while scrambling
     viz.current?.move(move);
 
@@ -78,19 +80,43 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
       return;
     }
     if (c.phase === "ready") {
-      c.t0 = e.timeStamp;
+      c.t0 = timeStamp;
       c.moves = [];
       setStartedAt(performance.now());
       go("solving");
     }
-    c.moves.push({ move, t: e.timeStamp - c.t0 });
+    c.moves.push({ move, t: timeStamp - c.t0 });
     if (c.pattern.isIdentical(c.solved!)) {
-      const time = e.timeStamp - c.t0;
+      const time = timeStamp - c.t0;
       setLastTime(time);
       c.onSolve({ time, moves: c.moves, scramble: c.scramble });
       newScramble();
     }
   }, [viz, newScramble, tap]);
+
+  // A move now and then goes missing on the way from the cube (the app then waits for a move that was already made).
+  // The cube also reports its real state, so once it has been quiet for a moment, any single move that explains the
+  // difference is replayed as if it had arrived. It never changes the state to anything else.
+  const checking = useRef(0);
+  const settle = useCallback(() => {
+    clearTimeout(checking.current);
+    checking.current = window.setTimeout(async () => {
+      const c = s.current;
+      try {
+        for (let round = 0; round < 2 && c.cube?.getPattern && c.pattern && !tap.current; round++) {
+          const real = await c.cube.getPattern();
+          if (!c.pattern || real.isIdentical(c.pattern)) return;
+          const missing = QUARTER_TURNS.find((m) => c.pattern!.applyMove(m).isIdentical(real));
+          if (!missing) return;
+          handle(missing, c.lastTs + 1);
+        }
+      } catch { /* getPattern is not available on every cube; nothing to fix then */ }
+    }, 400);
+  }, [handle, tap]);
+  const onMove = useCallback((e: { latestAlgLeaf: { toString(): string }; timeStamp: number }) => {
+    handle(e.latestAlgLeaf.toString(), e.timeStamp);
+    settle();
+  }, [handle, settle]);
 
   useEffect(() => { newScramble(); }, [newScramble]);
 
@@ -98,7 +124,7 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
   useEffect(() => { if (s.current.phase === "ready") setActiveRot(rotation); }, [rotation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const connect = () =>
-    connectSmartPuzzle().then((p) => { p.addAlgLeafListener(onMove); setCube(p); setError(""); }).catch((e) => setError(String(e)));
+    connectSmartPuzzle().then((p) => { p.addAlgLeafListener(onMove); s.current.cube = p; setCube(p); setError(""); }).catch((e) => setError(String(e)));
   // The cube is solved right now: forget its tracked state but keep the current scramble.
   const reset = () => {
     const c = s.current;
@@ -108,7 +134,7 @@ export function useSession(rotation: string, viz: { current: VizApi | null }, on
     viz.current?.reset();
     begin(c.scramble);
   };
-  const disconnect = () => { cube?.disconnect(); setCube(undefined); };
+  const disconnect = () => { cube?.disconnect(); s.current.cube = null; setCube(undefined); };
 
   return { phase, scramble, cube, startedAt, lastTime, error, track, reset, connect, disconnect, newScramble };
 }

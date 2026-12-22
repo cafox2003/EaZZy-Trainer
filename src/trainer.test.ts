@@ -4,13 +4,14 @@ import { cube3x3x3 } from "cubing/puzzles";
 import colltxt from "../public/data/algs/coll.txt?raw";
 import plltxt from "../public/data/algs/pll.txt?raw";
 import zz from "../public/data/methods/zz.json";
+import { withSkip } from "./grades";
 import type { Analysis } from "./analysis";
 import { parseAlgs } from "./data";
 import { isFaceAlg } from "./moves";
 import { recommend } from "./recommend";
 import { holds, segment, stepsFor } from "./segment";
 import {
-  addItems, algItem, buildDrill, minePhases, recordMine, defaultTrainer, isLearned, pickNext, recordAttempt, removeItem, restoreDismissed, suggestItems, weakness,
+  addItems, algItem, buildDrill, shortId, minePhases, recordMine, defaultTrainer, isLearned, pickNext, recordAttempt, removeItem, restoreDismissed, suggestItems, weakness,
   type Attempt, type F2LItem, type Item, type TrainerSettings,
 } from "./trainer";
 import type { MethodDef, Solve, Step } from "./types";
@@ -137,4 +138,15 @@ test("your own alg is picked up from a solve, without the U turns around it, and
   let s = recordMine(defaultTrainer(), mine("U R U2 R'"));
   s = recordMine(s, mine("R U2 R' U"));
   expect(s.mine["coll:Pi 2"]).toEqual([{ alg: "R U2 R'", n: 2 }]);
+});
+
+test("a step that leaves the next one nothing to do is brilliant; F2L cases get distinct short ids", () => {
+  const phases = [{ moves: 9 }, { moves: 0 }, { moves: 5 }];
+  expect(withSkip("blunder", phases, 0)).toBe("brilliant");
+  expect(withSkip("blunder", phases, 1)).toBe("blunder"); // the skipped step itself, next one has moves
+  expect(withSkip("blunder", phases, 2)).toBe("blunder"); // last step: nothing after it
+  expect(withSkip(null, phases, 0)).toBeNull();
+  expect(shortId("f2l:FR:a:b:")).toMatch(/^[0-9A-Z]{4}$/);
+  expect(shortId("f2l:FR:a:b:")).not.toBe(shortId("f2l:FR:a:c:"));
+  expect(shortId("f2l:FR:a:b:")).toBe(shortId("f2l:FR:a:b:"));
 });

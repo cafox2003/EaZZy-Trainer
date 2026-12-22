@@ -44,4 +44,4 @@ Step colours use the Okabe-Ito colour-blind-safe palette (Masataka Okabe and Kei
 
 ## Optional, not bundled: WebBluetooth for Firefox
 
-On Firefox, Web Bluetooth needs the third-party "WebBluetooth for Firefox" extension and its native helper (https://addons.mozilla.org/addon/webbluetooth-for-firefox/, project repository listed there, apparently https://github.com/rfvx/web-bluetooth-firefox). It is not part of this project and nothing from it is included here.
+On Firefox, Web Bluetooth needs the third-party "WebBluetooth for Firefox" extension and its native helper (https://addons.mozilla.org/addon/webbluetooth-for-firefox/). It is not part of this project and nothing from it is included here.

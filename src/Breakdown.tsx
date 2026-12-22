@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { coalesceMoves, compressMoves } from "./moves";
 import type { CaseInfo } from "./cases";
 import { analyse } from "./analysis";
-import { LABEL } from "./grades";
+import { LABEL, withSkip } from "./grades";
+import { shortId } from "./trainer";
 import { grade, type Grade, type PairRec } from "./recommend";
 import { Replay } from "./Replay";
 import { Section } from "./Section";
@@ -32,7 +33,7 @@ function Insight({ rec, moves }: { rec: PairRec; moves: string }) {
   const diff = rec.best ? rec.htm - rec.best.htm : 0;
   return (
     <div className="insight">
-      <div><b>Your {rec.pair} pair</b> · {rec.htm} moves: <span className="mono">{moves}</span></div>
+      <div><b>Your {rec.pair} pair</b>{rec.case && <span className="muted"> #{shortId(rec.case.key)}</span>} · {rec.htm} moves: <span className="mono">{moves}</span></div>
       {rec.best ? (
         <div><b>Suggested</b> · {rec.best.htm} moves: <span className="mono">{rec.best.alg}</span></div>
       ) : (
@@ -136,12 +137,13 @@ export function Breakdown({ solve, def, history }: { solve: Solve; def?: MethodD
                   </div>
                   <div className="mono pmoves">{text || <span className="muted">skip</span>}</div>
                   <div>
-                    {rec?.grade && (
-                      <button className={`badge ${rec.grade}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[rec.grade]}</button>
-                    )}
+                    {rec?.grade && (() => {
+                      const g = withSkip(rec.grade, phases, i);
+                      return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} title={g !== rec.grade ? "Brilliant: this also took care of the next step" : undefined}>{LABEL[g]}</button>;
+                    })()}
                     {rec && !rec.grade && <button className="badge" onClick={() => setOpen(open === i ? null : i)}>No suggestion</button>}
                     {kase && (() => {
-                      const g: Grade = grade(userHtm, kase.best.htm);
+                      const g: Grade = withSkip(grade(userHtm, kase.best.htm), phases, i);
                       return <button className={`badge ${g}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{LABEL[g]}</button>;
                     })()}
                   </div>

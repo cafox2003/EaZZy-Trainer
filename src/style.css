@@ -79,3 +79,6 @@ table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
 
 .drill { display:grid; grid-template-columns:minmax(200px, 320px) 1fr; gap:1.5rem; margin-bottom:1rem; align-items:start; }
 @media (max-width:700px) { .drill { grid-template-columns:1fr; } }
+.credits { color:var(--muted); font-size:.8rem; text-align:center; padding-top:.5rem; } .credits a { color:var(--accent); }
+.opts { display:grid; gap:.6rem; }
+.opts label select { width:100%; }

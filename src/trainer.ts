@@ -3,6 +3,7 @@ import type { KPattern } from "cubing/kpuzzle";
 import type { Analysis } from "./analysis";
 import { coalesceMoves, compressMoves, isFaceAlg, moveCount } from "./moves";
 import { grade, type F2LCase, type Grade } from "./recommend";
+import { withSkip } from "./grades";
 import { resolve, type Resolved } from "./segment";
 import type { Solve, Step } from "./types";
 
@@ -57,10 +58,10 @@ export function suggestItems(solve: Solve, steps: Step[], a: Analysis, s: Traine
     const rec = a.recs?.[i], kase = a.cases?.[i], algs = steps[p.group ?? -1]?.algs;
     const base = { added: Date.now(), source: "auto" as const, attempts: [] };
 
-    if (s.f2l && rec?.case && rec.best && isBad(rec.grade, s.autoAdd)) {
-      out.push({ ...base, id: rec.case.key, kind: "f2l", label: `F2L ${rec.pair}`, pair: rec.pair, setup: rec.case.setup, solution: rec.case.solution, solutionHtm: rec.best.htm, goal: rec.case.goal, kept: rec.case.kept });
+    if (s.f2l && rec?.case && rec.best && isBad(withSkip(rec.grade, solve.phases, i), s.autoAdd)) {
+      out.push({ ...base, id: rec.case.key, kind: "f2l", label: `F2L ${rec.pair} #${shortId(rec.case.key)}`, pair: rec.pair, setup: rec.case.setup, solution: rec.case.solution, solutionHtm: rec.best.htm, goal: rec.case.goal, kept: rec.case.kept });
     }
-    if (s.algs && kase && algs && isBad(grade(coalesceMoves(mine).length, kase.best.htm), s.autoAdd)) {
+    if (s.algs && kase && algs && isBad(withSkip(grade(coalesceMoves(mine).length, kase.best.htm), solve.phases, i), s.autoAdd)) {
       out.push(algItem(algs.set, kase.name, kase.algs, algs.solves, "auto"));
     }
   });
@@ -101,6 +102,16 @@ export function recordMine(state: TrainerState, found: { id: string; alg: string
   }
   return { ...state, mine };
 }
+
+/** A short, stable code for an F2L case, so two cases on the same pair can be told apart. */
+export function shortId(key: string): string {
+  let h = 5381;
+  for (const ch of key) h = (Math.imul(h, 33) + ch.charCodeAt(0)) >>> 0;
+  return h.toString(36).toUpperCase().padStart(4, "0").slice(-4);
+}
+
+/** What to call an item in the UI. */
+export const itemName = (i: Item) => (i.kind === "alg" ? `${i.set.toUpperCase()} ${i.name}` : `F2L ${i.pair} #${shortId(i.id)}`);
 
 export function algItem(set: string, name: string, algs: string[], solves: AlgSolves = SET_GOAL[set], source: Item["source"] = "manual"): AlgItem {
   return { id: `${set}:${name}`, kind: "alg", label: `${set.toUpperCase()} ${name}`, added: Date.now(), source, attempts: [], set, name, solves, algs };
